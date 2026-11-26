@@ -1,1 +1,18 @@
-
+{
+  "name": "Shiny Planner",
+  "short_name": "Shiny Planner",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#0d1b2a",
+  "theme_color": "#0d1b2a",
+  "description": "Outil mobile de shasse aux Pokémon Shiny.",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
