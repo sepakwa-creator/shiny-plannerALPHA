@@ -1,0 +1,4042 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shiny Planner — Centre de Commande</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & THÈMES (Sombre par défaut + bascule Clair)
+       ========================================================================= */
+    :root {
+      --bg-app: #0b1120;
+      --bg-sidebar: #0f172a;
+      --bg-surface: #111c33;
+      --bg-surface-2: #16223d;
+      --bg-elevated: #1e293b;
+      --bg-input: #0b1324;
+      --border: #24334d;
+      --border-strong: #33486b;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.14);
+      --gold-border: rgba(245, 158, 11, 0.38);
+
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.13);
+      --emerald-border: rgba(16, 185, 129, 0.35);
+
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --danger-border: rgba(239, 68, 68, 0.4);
+
+      --warning: #f97316;
+      --warning-soft: rgba(249, 115, 22, 0.14);
+      --warning-border: rgba(249, 115, 22, 0.38);
+
+      --info: #38bdf8;
+      --info-soft: rgba(56, 189, 248, 0.13);
+      --info-border: rgba(56, 189, 248, 0.35);
+
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --accent-contrast: #0b1120;
+
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.4);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --sidebar-width: 310px;
+      --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    [data-theme="light"] {
+      --bg-app: #f1f5f9;
+      --bg-sidebar: #ffffff;
+      --bg-surface: #ffffff;
+      --bg-surface-2: #f8fafc;
+      --bg-elevated: #e2e8f0;
+      --bg-input: #f8fafc;
+      --border: #dbe3ee;
+      --border-strong: #cbd5e1;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --gold: #d97706;
+      --gold-soft: rgba(245, 158, 11, 0.12);
+      --gold-border: rgba(217, 119, 6, 0.35);
+
+      --emerald: #059669;
+      --emerald-soft: rgba(16, 185, 129, 0.11);
+      --emerald-border: rgba(5, 150, 105, 0.32);
+
+      --danger: #dc2626;
+      --danger-soft: rgba(239, 68, 68, 0.1);
+      --danger-border: rgba(220, 38, 38, 0.32);
+
+      --warning: #ea580c;
+      --warning-soft: rgba(249, 115, 22, 0.1);
+      --warning-border: rgba(234, 88, 12, 0.32);
+
+      --info: #0284c7;
+      --info-soft: rgba(56, 189, 248, 0.11);
+      --info-border: rgba(2, 132, 199, 0.32);
+
+      --accent: #d97706;
+      --accent-hover: #b45309;
+      --accent-contrast: #ffffff;
+
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 12px 28px rgba(15, 23, 42, 0.12);
+    }
+
+    /* =========================================================================
+       RESET & BASE
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* =========================================================================
+       LAYOUT PRINCIPAL (SIDEBAR + MAIN)
+       ========================================================================= */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidebar-width);
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 40;
+      transition: transform 0.24s ease;
+    }
+
+    .sidebar-header {
+      padding: 20px 18px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .sidebar-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sidebar-subtitle {
+      margin: 4px 0 0;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .sidebar-close-btn {
+      display: none;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      width: 36px;
+      height: 36px;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+    }
+
+    .sidebar-body {
+      padding: 14px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .game-profile-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      transition: border-color 0.15s ease;
+    }
+
+    .game-profile-card.owned {
+      border-color: var(--border-strong);
+    }
+
+    .game-profile-name {
+      font-size: 0.87rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+    }
+
+    .game-toggles {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      transition: all 0.15s ease;
+    }
+
+    .check-label:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .check-label.disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .check-label input[type="checkbox"] {
+      accent-color: var(--gold);
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .sidebar-section-divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 6px 0;
+    }
+
+    .backup-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .backup-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .backup-desc {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(2px);
+      z-index: 35;
+    }
+
+    .sidebar-backdrop.open {
+      display: block;
+    }
+
+    /* Main Content */
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      background: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 25;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .menu-toggle-btn {
+      display: none;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      white-space: nowrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sparkle {
+      color: var(--gold);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-surface-2);
+    }
+
+    .content-wrapper {
+      width: 100%;
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* =========================================================================
+       SÉLECTEUR GLOBAL DE CIBLE (AUTOCOMPLETE FR)
+       ========================================================================= */
+    .target-bar {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .target-bar-top {
+      display: flex;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .autocomplete-wrap {
+      position: relative;
+      flex: 1 1 320px;
+      min-width: 240px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .search-input-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 11px 40px 11px 14px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-weight: 500;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft);
+    }
+
+    .search-clear-btn {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+
+    .search-clear-btn:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .autocomplete-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      max-height: 290px;
+      overflow-y: auto;
+      z-index: 30;
+      display: none;
+    }
+
+    .autocomplete-dropdown.open {
+      display: block;
+    }
+
+    .ac-item {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s ease;
+    }
+
+    .ac-item:last-child {
+      border-bottom: none;
+    }
+
+    .ac-item:hover,
+    .ac-item.active {
+      background: var(--gold-soft);
+    }
+
+    .ac-id {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-right: 8px;
+    }
+
+    .ac-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .ac-empty {
+      padding: 14px;
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      text-align: center;
+    }
+
+    .target-summary {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      flex: 1 1 320px;
+    }
+
+    .target-mini-sprite {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      flex-shrink: 0;
+    }
+
+    .target-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .target-heading {
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .target-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    .badge-type {
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    .badge-gold {
+      background: var(--gold-soft);
+      color: var(--gold);
+      border: 1px solid var(--gold-border);
+    }
+
+    .badge-emerald {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid var(--emerald-border);
+    }
+
+    .badge-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
+    }
+
+    .badge-warning {
+      background: var(--warning-soft);
+      color: var(--warning);
+      border: 1px solid var(--warning-border);
+    }
+
+    .badge-muted {
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    /* =========================================================================
+       NAVIGATION PAR ONGLETS
+       ========================================================================= */
+    .tabs-bar {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 6px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+
+    .tab-btn {
+      flex: 1 1 auto;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface-2);
+    }
+
+    .tab-btn.active {
+      background: var(--gold-soft);
+      color: var(--gold);
+      border-color: var(--gold-border);
+    }
+
+    .tab-count {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 0.74rem;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    /* =========================================================================
+       CARTES, BOUTONS, FORMULAIRES, ALERTES
+       ========================================================================= */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 1.12rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .subsection-title {
+      margin: 6px 0 10px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+
+    .input-control,
+    .select-control {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .input-control:focus,
+    .select-control:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px var(--gold-soft);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 15px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: all 0.15s ease;
+      min-height: 40px;
+    }
+
+    .btn:hover {
+      background: var(--bg-elevated);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-contrast);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-success {
+      background: var(--emerald-soft);
+      border-color: var(--emerald-border);
+      color: var(--emerald);
+    }
+
+    .btn-success:hover {
+      background: var(--emerald);
+      color: #ffffff;
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      color: var(--danger);
+    }
+
+    .btn-danger:hover {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-sm {
+      padding: 6px 11px;
+      min-height: 34px;
+      font-size: 0.82rem;
+    }
+
+    /* Alert Banners */
+    .alert {
+      padding: 13px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid;
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    .alert-success {
+      background: var(--emerald-soft);
+      border-color: var(--emerald-border);
+      color: var(--text-primary);
+    }
+
+    .alert-danger {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      color: var(--text-primary);
+    }
+
+    .alert-warning {
+      background: var(--warning-soft);
+      border-color: var(--warning-border);
+      color: var(--text-primary);
+    }
+
+    .alert-info {
+      background: var(--info-soft);
+      border-color: var(--info-border);
+      color: var(--text-primary);
+    }
+
+    .alert strong {
+      color: inherit;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      text-align: left;
+    }
+
+    th {
+      background: var(--bg-surface-2);
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: 0.79rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: rgba(148, 163, 184, 0.05);
+    }
+
+    .notes-cell {
+      min-width: 220px;
+      max-width: 360px;
+      color: var(--text-secondary);
+      font-size: 0.83rem;
+    }
+
+    /* =========================================================================
+       ONGLET 2 : ANTI-FAIL & SPRITES
+       ========================================================================= */
+    .antifail-hero {
+      display: grid;
+      grid-template-columns: minmax(150px, 190px) minmax(150px, 190px) 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .sprite-card {
+      background: radial-gradient(circle at 50% 35%, rgba(245, 158, 11, 0.09), transparent 70%), var(--bg-surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .sprite-card.shiny {
+      border-color: var(--gold-border);
+      background: radial-gradient(circle at 50% 35%, rgba(245, 158, 11, 0.18), transparent 72%), var(--bg-surface-2);
+    }
+
+    .sprite-img {
+      width: 148px;
+      height: 148px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
+    }
+
+    .sprite-caption {
+      font-size: 0.83rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .sprite-card.shiny .sprite-caption {
+      color: var(--gold);
+    }
+
+    .antifail-verdict {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .counter-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.9rem;
+    }
+
+    .threat-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .threat-card {
+      padding: 13px 15px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--warning-border);
+      background: var(--warning-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .threat-card.critique {
+      border-color: var(--danger-border);
+      background: var(--danger-soft);
+    }
+
+    .details-box {
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .details-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--text-primary);
+    }
+
+    .moves-pill-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .move-pill {
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.83rem;
+    }
+
+    .move-pill.danger-move {
+      border-color: var(--danger-border);
+      color: var(--danger);
+      background: var(--danger-soft);
+      font-weight: 700;
+    }
+
+    /* =========================================================================
+       ONGLET 3 : MES SHASSES
+       ========================================================================= */
+    .new-hunt-details {
+      background: var(--bg-surface);
+      border: 1px solid var(--gold-border);
+      border-radius: var(--radius-lg);
+      padding: 14px 18px;
+    }
+
+    .new-hunt-details summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: var(--gold);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .new-hunt-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .new-hunt-body {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hunt-cards-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hunt-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 92px 1fr minmax(240px, 310px);
+      gap: 16px;
+      align-items: center;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .hunt-sprite-box {
+      width: 92px;
+      height: 92px;
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.16), transparent 72%), var(--bg-surface-2);
+      border: 1px solid var(--gold-border);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+    }
+
+    .hunt-sprite-box img {
+      width: 78px;
+      height: 78px;
+      object-fit: contain;
+    }
+
+    .hunt-info h4 {
+      margin: 0 0 3px;
+      font-size: 1.05rem;
+    }
+
+    .hunt-sub {
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .hunt-stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.87rem;
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold), #fbbf24);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .progress-fill.over-odds {
+      background: linear-gradient(90deg, var(--warning), var(--danger));
+    }
+
+    .hunt-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .inc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr auto;
+      gap: 6px;
+    }
+
+    /* Metrics / KPI */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .kpi-card.highlight .kpi-value {
+      color: var(--gold);
+    }
+
+    .rng-gauge-wrap {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .rng-gauge-bar {
+      position: relative;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .rng-gauge-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .rng-markers {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================================
+       MODALES & TOASTS (Zéro alert() / confirm())
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 80;
+      max-width: calc(100vw - 32px);
+    }
+
+    .toast {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--gold);
+      color: var(--text-primary);
+      padding: 11px 15px;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-md);
+      font-size: 0.88rem;
+      font-weight: 500;
+      animation: toastIn 0.2s ease;
+    }
+
+    .toast.success { border-left-color: var(--emerald); }
+    .toast.danger { border-left-color: var(--danger); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .loading-banner {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--info-soft);
+      border: 1px solid var(--info-border);
+      font-size: 0.86rem;
+    }
+
+    .loading-banner.show {
+      display: flex;
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--info-border);
+      border-top-color: var(--info);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .muted-note {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .flex-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* =========================================================================
+       RESPONSIVE MOBILE & TABLETTE
+       ========================================================================= */
+    @media (max-width: 960px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+        box-shadow: var(--shadow-md);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .sidebar-close-btn {
+        display: inline-flex;
+      }
+
+      .menu-toggle-btn {
+        display: inline-flex;
+      }
+
+      .antifail-hero {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .antifail-verdict {
+        grid-column: 1 / -1;
+      }
+
+      .hunt-card {
+        grid-template-columns: 82px 1fr;
+      }
+
+      .hunt-controls {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .topbar {
+        padding: 12px 14px;
+      }
+
+      .brand-title {
+        font-size: 1.02rem;
+      }
+
+      .content-wrapper {
+        padding: 14px 12px 42px;
+      }
+
+      .card {
+        padding: 14px;
+      }
+
+      .antifail-hero {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .sprite-img {
+        width: 112px;
+        height: 112px;
+      }
+
+      .hunt-card {
+        grid-template-columns: 1fr;
+      }
+
+      .hunt-sprite-box {
+        margin: 0 auto;
+      }
+
+      .tab-btn {
+        padding: 9px 11px;
+        font-size: 0.83rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Backdrop mobile pour la barre latérale -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- =======================================================================
+         SIDEBAR : MES JEUX & CHARMES + SAUVEGARDE / TRANSFERT
+         ======================================================================= -->
+    <aside id="sidebar" class="sidebar" aria-label="Profil de jeux et sauvegardes">
+      <div class="sidebar-header">
+        <div>
+          <h2 class="sidebar-title">🎮 Mes Jeux &amp; Charmes</h2>
+          <p class="sidebar-subtitle">Sauvegarde automatique dans ton navigateur.</p>
+        </div>
+        <button id="closeSidebarBtn" class="sidebar-close-btn" type="button" aria-label="Fermer le menu">✕</button>
+      </div>
+
+      <div class="sidebar-body">
+        <div id="gamesProfileList"></div>
+
+        <hr class="sidebar-section-divider" />
+
+        <div class="backup-box">
+          <h3 class="backup-title">💾 Sauvegarde / Transfert</h3>
+          <p class="backup-desc">Exporte ton profil et tes shasses pour les sauvegarder ou les transférer entre PC et téléphone.</p>
+          <button id="exportJsonBtn" class="btn btn-sm" type="button">📤 Exporter mes données (.json)</button>
+          <button id="importJsonBtn" class="btn btn-sm" type="button">📥 Importer (.json)</button>
+          <input id="importJsonInput" type="file" accept=".json,application/json" style="display:none;" />
+        </div>
+      </div>
+    </aside>
+
+    <!-- =======================================================================
+         ZONE PRINCIPALE
+         ======================================================================= -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="openSidebarBtn" class="menu-toggle-btn" type="button" aria-label="Ouvrir Mes Jeux et Charmes">
+            ☰ Jeux
+          </button>
+          <h1 class="brand-title">
+            <span class="brand-sparkle">✨</span>
+            <span>Shiny Planner — Centre de Commande</span>
+          </h1>
+        </div>
+        <div class="topbar-right">
+          <button id="themeToggleBtn" class="icon-btn" type="button" title="Basculer thème clair/sombre">
+            ☀️ Clair
+          </button>
+        </div>
+      </header>
+
+      <main class="content-wrapper">
+        <!-- Bannière de chargement API -->
+        <div id="loadingBanner" class="loading-banner" role="status" aria-live="polite">
+          <div class="spinner"></div>
+          <span id="loadingText">Chargement des données PokéAPI...</span>
+        </div>
+
+        <!-- ===================================================================
+             SÉLECTEUR GLOBAL DE CIBLE
+             =================================================================== -->
+        <section class="target-bar" aria-label="Sélection du Pokémon cible">
+          <div class="target-bar-top">
+            <div class="autocomplete-wrap">
+              <label class="field-label" for="pokemonSearchInput">
+                🎯 Cible actuelle (nom français sans accent ou n° Pokédex — pilote tous les onglets)
+              </label>
+              <div class="search-input-box">
+                <input
+                  id="pokemonSearchInput"
+                  class="search-input"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Ex : electhor, carchacrok, herbizarre, 145..."
+                />
+                <button id="clearSearchBtn" class="search-clear-btn" type="button" title="Effacer la recherche">✕</button>
+              </div>
+              <div id="autocompleteDropdown" class="autocomplete-dropdown" role="listbox"></div>
+            </div>
+
+            <div id="targetSummary" class="target-summary">
+              <img id="targetMiniSprite" class="target-mini-sprite" alt="" src="" />
+              <div class="target-meta">
+                <div id="targetHeading" class="target-heading">Chargement de #0145 — Électhor...</div>
+                <div id="targetBadges" class="target-badges"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             NAVIGATION PAR ONGLETS
+             =================================================================== -->
+        <nav class="tabs-bar" role="tablist" aria-label="Modules Shiny Planner">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-tab="compare" type="button">
+            ⏱️ Où le shasser ?
+          </button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="antifail" type="button">
+            🛡️ Fiche Cible &amp; Anti-Fail
+          </button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="hunts" type="button">
+            🎯 Mes Shasses <span id="activeHuntsBadge" class="tab-count">0</span>
+          </button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="rng" type="button">
+            🎲 Calculateur de Poisse
+          </button>
+        </nav>
+
+        <!-- ===================================================================
+             ONGLET 1 : OÙ LE SHASSER ?
+             =================================================================== -->
+        <section id="tab-compare" class="tab-panel active" role="tabpanel">
+          <div class="card">
+            <h2 id="compareTitle" class="section-title">⏱️ Meilleures options</h2>
+            <div id="compareBestBanner" style="margin-bottom: 14px;"></div>
+            <div id="compareTableContainer"></div>
+          </div>
+
+          <div id="excludedGamesCard" class="card" style="display:none;">
+            <h3 class="subsection-title">🚫 Jeux écartés automatiquement</h3>
+            <div id="excludedGamesContainer"></div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             ONGLET 2 : FICHE CIBLE & ANTI-FAIL
+             =================================================================== -->
+        <section id="tab-antifail" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h2 id="antifailTitle" class="section-title">🛡️ Préparer la capture sans fail</h2>
+            <div class="form-grid" style="margin-bottom: 16px;">
+              <div>
+                <label class="field-label" for="antifailGameSelect">Jeu ciblé pour la capture</label>
+                <select id="antifailGameSelect" class="select-control"></select>
+              </div>
+              <div>
+                <label class="field-label" for="antifailLevelInput">Niveau estimé de rencontre</label>
+                <input id="antifailLevelInput" class="input-control" type="number" min="1" max="100" value="70" />
+              </div>
+            </div>
+
+            <div id="antifailBanners" style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;"></div>
+
+            <div class="antifail-hero" style="margin-bottom: 16px;">
+              <div class="sprite-card">
+                <img id="afSpriteNormal" class="sprite-img" alt="Sprite Normal" src="" />
+                <span class="sprite-caption">Normal</span>
+              </div>
+              <div class="sprite-card shiny">
+                <img id="afSpriteShiny" class="sprite-img" alt="Sprite Shiny" src="" />
+                <span class="sprite-caption">Shiny ✨</span>
+              </div>
+              <div id="antifailVerdict" class="antifail-verdict"></div>
+            </div>
+
+            <div id="antifailThreatsDetail" style="margin-bottom: 14px;"></div>
+            <p id="antifailEarlierCaption" class="muted-note" style="margin-bottom: 12px; display:none;"></p>
+
+            <details class="details-box">
+              <summary>Voir les 4 attaques probables à ce niveau</summary>
+              <div id="antifailLikelyMoves" class="moves-pill-list"></div>
+            </details>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             ONGLET 3 : MES SHASSES
+             =================================================================== -->
+        <section id="tab-hunts" class="tab-panel" role="tabpanel">
+          <details id="newHuntDetails" class="new-hunt-details">
+            <summary>
+              <span id="newHuntSummaryText">➕ Lancer une nouvelle shasse</span>
+              <span style="font-size:0.82rem; opacity:0.8;">Cliquer pour ouvrir / fermer</span>
+            </summary>
+            <div class="new-hunt-body">
+              <div class="form-grid">
+                <div>
+                  <label class="field-label" for="newHuntGameSelect">Jeu</label>
+                  <select id="newHuntGameSelect" class="select-control"></select>
+                </div>
+                <div>
+                  <label class="field-label" for="newHuntMethodSelect">Méthode</label>
+                  <select id="newHuntMethodSelect" class="select-control"></select>
+                </div>
+                <div>
+                  <label class="field-label" for="newHuntNoteInput">Note (zone, team, repère...)</label>
+                  <input id="newHuntNoteInput" class="input-control" type="text" placeholder="Ex : Centrale, Zone 3, prévoir Moiteur..." />
+                </div>
+              </div>
+
+              <div id="newHuntWarnings" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+              <div class="flex-between">
+                <p id="newHuntOddsPreview" class="muted-note"></p>
+                <button id="startHuntBtn" class="btn btn-primary" type="button">🚀 Démarrer cette shasse</button>
+              </div>
+            </div>
+          </details>
+
+          <div class="card">
+            <h2 id="activeHuntsTitle" class="section-title">🔥 Shasses en cours (0)</h2>
+            <div id="activeHuntsContainer" class="hunt-cards-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="flex-between" style="margin-bottom: 14px;">
+              <h2 id="capturedHuntsTitle" class="section-title" style="margin:0;">🏆 Journal des Shinies capturés (0)</h2>
+              <button id="exportCsvBtn" class="btn btn-sm" type="button" style="display:none;">
+                📥 Exporter mon journal en CSV
+              </button>
+            </div>
+            <div id="capturedKpiContainer" class="kpi-grid" style="margin-bottom: 14px; display:none;"></div>
+            <div id="capturedTableContainer"></div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             ONGLET 4 : CALCULATEUR DE POISSE (RNG)
+             =================================================================== -->
+        <section id="tab-rng" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <h2 class="section-title">🎲 Est-ce que la RNG se paie ta tête ?</h2>
+            <div class="form-grid" style="margin-bottom: 18px;">
+              <div>
+                <label class="field-label" for="rngGameSelect">Jeu</label>
+                <select id="rngGameSelect" class="select-control"></select>
+              </div>
+              <div>
+                <label class="field-label" for="rngMethodSelect">Méthode</label>
+                <select id="rngMethodSelect" class="select-control"></select>
+              </div>
+              <div>
+                <label class="field-label" for="rngEncountersInput">Rencontres effectuées</label>
+                <input id="rngEncountersInput" class="input-control" type="number" min="0" step="50" value="500" />
+              </div>
+            </div>
+
+            <div id="rngMetricsGrid" class="kpi-grid" style="margin-bottom: 16px;"></div>
+
+            <div class="rng-gauge-wrap" style="margin-bottom: 16px;">
+              <div class="rng-gauge-bar">
+                <div id="rngGaugeFill" class="rng-gauge-fill" style="width: 0%;"></div>
+              </div>
+              <div class="rng-markers">
+                <span>0 %</span>
+                <span>50 % (Médiane)</span>
+                <span>90 % (Seuil poisse)</span>
+                <span>100 %</span>
+              </div>
+            </div>
+
+            <div id="rngVerdictBanner"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODALES PERSONNALISÉES (Édition compteur, Capture, Confirmation suppression)
+       ========================================================================= -->
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-dialog">
+      <h3 id="modalTitle" class="modal-title">Action</h3>
+      <div id="modalBody"></div>
+      <div id="modalActions" class="modal-actions"></div>
+    </div>
+  </div>
+
+  <!-- Conteneur de notifications Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =======================================================================
+         1. CONSTANTES & BASES DE DONNÉES STATIQUES
+         ======================================================================= */
+      const STORAGE_KEYS = {
+        POKEDEX_FR: "shiny_planner_pokedex_fr_v1",
+        POKEMON_PREFIX: "shiny_planner_poke_v2_",
+        POKEMON_LRU: "shiny_planner_poke_lru_v2",
+        PROFILE: "shiny_planner_profile_v1",
+        HUNTS: "shiny_planner_hunts_v1",
+        THEME: "shiny_planner_theme_v1"
+      };
+
+      const FR_SPECIES_CSV_URL =
+        "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/pokemon_species_names.csv";
+      const POKEAPI_BASE = "https://pokeapi.co/api/v2";
+
+      const TYPE_NAMES_FR = {
+        normal: "Normal",
+        fire: "Feu",
+        water: "Eau",
+        electric: "Électrik",
+        grass: "Plante",
+        ice: "Glace",
+        fighting: "Combat",
+        poison: "Poison",
+        ground: "Sol",
+        flying: "Vol",
+        psychic: "Psy",
+        bug: "Insecte",
+        rock: "Roche",
+        ghost: "Spectre",
+        dragon: "Dragon",
+        dark: "Ténèbres",
+        steel: "Acier",
+        fairy: "Fée"
+      };
+
+      const TYPE_COLORS = {
+        normal: "#8a8a7b",
+        fire: "#e65c2e",
+        water: "#3b82f6",
+        electric: "#d99b00",
+        grass: "#22a055",
+        ice: "#38bdf8",
+        fighting: "#c23b2b",
+        poison: "#9333ea",
+        ground: "#b8863b",
+        flying: "#6d8cf0",
+        psychic: "#e64980",
+        bug: "#84a818",
+        rock: "#9c8a47",
+        ghost: "#6b54a3",
+        dragon: "#5b4fe0",
+        dark: "#54473f",
+        steel: "#6b7c93",
+        fairy: "#e06ca8"
+      };
+
+      // 6 jeux Switch / Switch 2 dans l'ordre exact demandé
+      const GAMES_ORDER = ["lgpe", "swsh", "bdsp", "pla", "sv", "plza"];
+
+      const GAMES_DB = {
+        lgpe: {
+          id: "lgpe",
+          name: "Pokémon Let's Go, Pikachu / Évoli",
+          pokeapi_version_group: "lets-go-pikachu-lets-go-eevee",
+          methods: [
+            {
+              id: "lgpe_combo_continuous",
+              name: "Combo Capture 31+ (en continu) + Parfum",
+              target_scope: "standard",
+              denominator_base: 315.08,
+              denominator_charm: 273.07,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 20,
+              notes: "Le bonus 31+ ne s'applique qu'au PROCHAIN spawn de l'espèce : il faut continuer de capturer en boucle."
+            },
+            {
+              id: "lgpe_lure_waiting",
+              name: "Attente / Reset de zone + Parfum",
+              target_scope: "standard",
+              denominator_base: 2048,
+              denominator_charm: 1024,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 5,
+              notes: "Sans capture continue (taux Parfum + Charme uniquement). Pratique sur les zones à gros spawns rapides."
+            },
+            {
+              id: "lgpe_static_reset",
+              name: "Resets Fixes (Oiseaux Légendaires / Mewtwo)",
+              target_scope: "legendary",
+              denominator_base: 4096,
+              denominator_charm: 1365.33,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 45,
+              notes: "Le Charme Chroma FONCTIONNE sur les légendaires fixes dans Let's Go (mais pas sur les échanges PNJ / fossiles)."
+            }
+          ]
+        },
+        swsh: {
+          id: "swsh",
+          name: "Pokémon Épée / Bouclier",
+          pokeapi_version_group: "sword-shield",
+          methods: [
+            {
+              id: "swsh_random",
+              name: "Rencontres sauvages / Resets",
+              target_scope: "all",
+              denominator_base: 4096,
+              denominator_charm: 1365.67,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 25,
+              notes: "Les légendaires des Terres Enneigées (Regi) ne sont PAS affectés par le Charme Chroma."
+            },
+            {
+              id: "swsh_dynamax",
+              name: "Expéditions Dynamax",
+              target_scope: "legendary",
+              denominator_base: 300,
+              denominator_charm: 100,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 900,
+              notes: "4 Pokémon vérifiables par run (~15 min). Indiquer le temps par Pokémon si tu ne vises que le boss."
+            },
+            {
+              id: "swsh_masuda",
+              name: "Méthode Masuda (Œufs)",
+              target_scope: "standard",
+              denominator_base: 682.67,
+              denominator_charm: 512,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 45,
+              notes: "Avec Corps Ardent dans l'équipe."
+            }
+          ]
+        },
+        bdsp: {
+          id: "bdsp",
+          name: "Pokémon Diamant Étincelant / Perle Scintillante",
+          pokeapi_version_group: "brilliant-diamond-and-shining-pearl",
+          methods: [
+            {
+              id: "bdsp_reset",
+              name: "Resets (Légendaires / Parc Rosa Rugosa)",
+              target_scope: "legendary",
+              denominator_base: 4096,
+              denominator_charm: 4096,
+              shiny_charm_applies: false,
+              avg_seconds_per_encounter: 55,
+              notes: "Le Charme Chroma NE MARCHE PAS sur les resets dans DE/PS. Temps de chargement longs."
+            },
+            {
+              id: "bdsp_pokeradar_40",
+              name: "Poké Radar (Chaîne de 40)",
+              target_scope: "standard",
+              denominator_base: 99,
+              denominator_charm: 99,
+              shiny_charm_applies: false,
+              avg_seconds_per_encounter: 15,
+              notes: "Taux une fois la chaîne à 40 atteinte (4 herbes relancées). Risque de casse de 7 % par capture."
+            },
+            {
+              id: "bdsp_masuda",
+              name: "Méthode Masuda (Œufs)",
+              target_scope: "standard",
+              denominator_base: 682.67,
+              denominator_charm: 512,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 50,
+              notes: "Seule méthode de DE/PS où le Charme Chroma fonctionne."
+            }
+          ]
+        },
+        pla: {
+          id: "pla",
+          name: "Légendes Pokémon : Arceus",
+          pokeapi_version_group: "legends-arceus",
+          methods: [
+            {
+              id: "pla_mmo",
+              name: "Mégapparitions (Page Pokédex niveau 10)",
+              target_scope: "standard",
+              denominator_base: 315.5,
+              denominator_charm: 241.3,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 8,
+              notes: "Encore meilleur si page Pokédex parfaite (1/216 avec Charme Chroma)."
+            },
+            {
+              id: "pla_mo",
+              name: "Apparition Massive simple (Page niveau 10)",
+              target_scope: "standard",
+              denominator_base: 152.1,
+              denominator_charm: 137.0,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 8,
+              notes: "Meilleur taux brut du jeu sur les espèces éligibles."
+            }
+          ]
+        },
+        sv: {
+          id: "sv",
+          name: "Pokémon Écarlate / Violet",
+          pokeapi_version_group: "scarlet-violet",
+          methods: [
+            {
+              id: "sv_sandwich",
+              name: "Isolement + Sandwich Aura Brillance Nv. 3",
+              target_scope: "standard",
+              denominator_base: 1024.4,
+              denominator_charm: 683.1,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 3,
+              notes: "Très rapide en spawns/min, mais zéro signal sonore dans l'overworld."
+            },
+            {
+              id: "sv_outbreak_sandwich",
+              name: "Apparition Massive (60 K.O.) + Sandwich Nv. 3",
+              target_scope: "standard",
+              denominator_base: 683.1,
+              denominator_charm: 512.4,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 3,
+              notes: "Méthode reine de la 9G pour les espèces en apparition massive."
+            }
+          ]
+        },
+        plza: {
+          id: "plza",
+          name: "Légendes Pokémon : Z-A",
+          pokeapi_version_group: "scarlet-violet",
+          methods: [
+            {
+              id: "plza_zone_reset",
+              name: "Reset de zone (Bancs / Téléporteurs / Portes)",
+              target_scope: "standard",
+              denominator_base: 4096,
+              denominator_charm: 1024,
+              shiny_charm_applies: true,
+              avg_seconds_per_encounter: 6,
+              notes: "Jusqu'à 10 shinies mémorisés hors fuyards. Vérifier la présence en jeu manuellement."
+            }
+          ]
+        }
+      };
+
+      const HARD_SHINY_LOCKS = {
+        lgpe: {
+          mew: "Mew (Poké Ball Plus) est shiny-lock dans Let's Go, Pikachu / Évoli."
+        },
+        swsh: {
+          zacian: "Légendaire scénaristique shiny-lock dans Épée/Bouclier.",
+          zamazenta: "Légendaire scénaristique shiny-lock dans Épée/Bouclier.",
+          eternatus: "Éthernatos est shiny-lock dans Épée/Bouclier.",
+          kubfu: "Wushours est shiny-lock dans Épée/Bouclier.",
+          urshifu: "Shifours est shiny-lock dans Épée/Bouclier.",
+          calyrex: "Sylveroy est shiny-lock dans Épée/Bouclier.",
+          glastrier: "Blizzeval est shiny-lock dans Épée/Bouclier.",
+          spectrier: "Spectreval est shiny-lock dans Épée/Bouclier.",
+          keldeo: "Keldeo est shiny-lock dans Épée/Bouclier.",
+          cosmog: "Cosmog (don PNJ) est shiny-lock dans Épée/Bouclier.",
+          cosmoem: "Cosmovum est shiny-lock dans Épée/Bouclier.",
+          poipole: "Vémini (don PNJ) est shiny-lock dans Épée/Bouclier.",
+          "type-null": "Type:0 (don PNJ) est shiny-lock dans Épée/Bouclier."
+        },
+        bdsp: {
+          mew: "Mew (don de Floraville) est shiny-lock dans DE/PS.",
+          jirachi: "Jirachi (don de Floraville) est shiny-lock dans DE/PS.",
+          manaphy: "L'œuf de Manaphy est shiny-lock dans DE/PS (seul Phione par reproduction peut être shiny)."
+        },
+        sv: {
+          gimmighoul: "Mordudor est shiny-lock hors raids événementiels spéciaux.",
+          gholdengo: "Gromago dépend de Mordudor (shiny-lock hors événement).",
+          "walking-wake": "Serpente-Eau est shiny-lock dans Écarlate/Violet.",
+          "iron-leaves": "Vert-de-Fer est shiny-lock dans Écarlate/Violet.",
+          "gouging-fire": "Feu-Perçant est shiny-lock dans Écarlate/Violet.",
+          "raging-bolt": "Ire-Foudre est shiny-lock dans Écarlate/Violet.",
+          "iron-boulder": "Roc-de-Fer est shiny-lock dans Écarlate/Violet.",
+          "iron-crown": "Chef-de-Fer est shiny-lock dans Écarlate/Violet.",
+          pecharunt: "Pêchaminus est shiny-lock dans Écarlate/Violet."
+        },
+        plza: {
+          zygarde: "Légendaire scénaristique shiny-lock dans Légendes : Z-A.",
+          xerneas: "Légendaire scénaristique shiny-lock dans Légendes : Z-A.",
+          yveltal: "Légendaire scénaristique shiny-lock dans Légendes : Z-A."
+        }
+      };
+
+      const SOFT_SHINY_LOCKS = {
+        lgpe: {
+          pikachu: "Le Pikachu partenaire de départ est shiny-lock, mais les Pikachu sauvages (Forêt de Jade) sont shassables.",
+          eevee: "L'Évoli partenaire de départ est shiny-lock, mais les Évoli sauvages (Route 17) sont shassables."
+        },
+        swsh: {
+          grookey: "Starter shiny-lock au choix initial, mais shassable par œufs (Masuda).",
+          scorbunny: "Starter shiny-lock au choix initial, mais shassable par œufs (Masuda).",
+          sobble: "Starter shiny-lock au choix initial, mais shassable par œufs (Masuda).",
+          articuno: "Forme de Galar shiny-lock ; forme de Kanto shassable en Expéditions Dynamax.",
+          zapdos: "Forme de Galar shiny-lock ; forme de Kanto shassable en Expéditions Dynamax.",
+          moltres: "Forme de Galar shiny-lock ; forme de Kanto shassable en Expéditions Dynamax."
+        },
+        pla: {
+          rowlet: "Starter shiny-lock au choix initial, mais shassable en Distorsions / Mégapparitions.",
+          cyndaquil: "Starter shiny-lock au choix initial, mais shassable en Distorsions / Mégapparitions.",
+          oshawott: "Starter shiny-lock au choix initial, mais shassable en Distorsions / Mégapparitions."
+        },
+        sv: {
+          sprigatito: "Starter shiny-lock au choix initial, mais shassable par œufs (Masuda).",
+          fuecoco: "Starter shiny-lock au choix initial, mais shassable par œufs (Masuda).",
+          quaxly: "Starter shiny-lock au choix initial, mais shassable par œufs (Masuda)."
+        },
+        plza: {
+          chikorita: "Starter shiny-lock au choix initial (vérifier les zones sauvages avancées).",
+          tepig: "Starter shiny-lock au choix initial (vérifier les zones sauvages avancées).",
+          totodile: "Starter shiny-lock au choix initial (vérifier les zones sauvages avancées)."
+        }
+      };
+
+      // Base complète des 25 attaques Anti-Fail
+      const DANGEROUS_MOVES = {
+        explosion: {
+          fr_name: "Explosion",
+          category: "auto_ko",
+          severity: "critique",
+          effect: "Le Pokémon se met K.O. instantanément.",
+          counter: "Talent Moiteur (Akwakwak, Maraiste, Parasect) ou Provoc."
+        },
+        "self-destruct": {
+          fr_name: "Destruction",
+          category: "auto_ko",
+          severity: "critique",
+          effect: "Le Pokémon se met K.O. instantanément.",
+          counter: "Talent Moiteur (Akwakwak, Maraiste, Parasect)."
+        },
+        "misty-explosion": {
+          fr_name: "Explo-Brume",
+          category: "auto_ko",
+          severity: "critique",
+          effect: "Le Pokémon se met K.O. instantanément.",
+          counter: "Talent Moiteur ou Provoc."
+        },
+        memento: {
+          fr_name: "Souvenir",
+          category: "auto_ko",
+          severity: "critique",
+          effect: "Le Pokémon se met K.O. pour baisser tes stats.",
+          counter: "Provoc (Taunt), Clonage (fait échouer Souvenir en 9G) ou Sommeil rapide."
+        },
+        "healing-wish": {
+          fr_name: "Vœu Soin",
+          category: "auto_ko",
+          severity: "critique",
+          effect: "Le Pokémon se met K.O.",
+          counter: "Provoc (Taunt) ou Sommeil immédiat."
+        },
+        "final-gambit": {
+          fr_name: "Tout ou Rien",
+          category: "auto_ko",
+          severity: "critique",
+          effect: "Le Pokémon se met K.O. pour infliger ses PV restants.",
+          counter: "Type Spectre (immunité totale qui annule le K.O.) ou Sommeil."
+        },
+        "perish-song": {
+          fr_name: "Requiem",
+          category: "auto_ko",
+          severity: "critique",
+          effect: "K.O. garanti au bout de 3 tours.",
+          counter: "Provoc (Taunt) tour 1 ou capture immédiate (Rapide Ball / Master Ball)."
+        },
+        curse: {
+          fr_name: "Malédiction",
+          category: "auto_ko",
+          severity: "elevee",
+          effect: "Si le lanceur est de type Spectre, il sacrifie 50 % de ses PV max.",
+          counter: "Provoc (Taunt) si la cible est de type Spectre."
+        },
+        teleport: {
+          fr_name: "Téléport",
+          category: "fuite",
+          severity: "critique",
+          effect: "Met fin au combat sauvage immédiatement.",
+          counter: "Provoc (Taunt), Regard Noir / Barrage, ou Rapide Ball tour 1."
+        },
+        roar: {
+          fr_name: "Hurlement",
+          category: "fuite",
+          severity: "critique",
+          effect: "Chasse ton Pokémon et met fin au combat sauvage.",
+          counter: "Provoc (Taunt), talent Anti-Bruit (M. Mime, Brouhabam) ou Ventouse."
+        },
+        whirlwind: {
+          fr_name: "Cyclone",
+          category: "fuite",
+          severity: "critique",
+          effect: "Chasse ton Pokémon et met fin au combat sauvage.",
+          counter: "Provoc (Taunt) ou talent Ventouse (Vacilys, Octillery)."
+        },
+        "dragon-tail": {
+          fr_name: "Draco-Queue",
+          category: "fuite",
+          severity: "elevee",
+          effect: "Inflige des dégâts et met fin au combat sauvage.",
+          counter: "Type Fée (immunité) ou talent Ventouse."
+        },
+        "circle-throw": {
+          fr_name: "Projection",
+          category: "fuite",
+          severity: "elevee",
+          effect: "Inflige des dégâts et met fin au combat sauvage.",
+          counter: "Type Spectre (immunité) ou talent Ventouse."
+        },
+        "take-down": {
+          fr_name: "Bélier",
+          category: "recul",
+          severity: "elevee",
+          effect: "Dégâts de recul (25 %). Mortel après Faux-Chage.",
+          counter: "Type Spectre (immunité Normal) ou échange de talent Garde Magik."
+        },
+        "double-edge": {
+          fr_name: "Damoclès",
+          category: "recul",
+          severity: "elevee",
+          effect: "Gros dégâts de recul (33 %). Mortel après Faux-Chage.",
+          counter: "Type Spectre (immunité Normal) ou ne pas descendre à 1 PV."
+        },
+        "flare-blitz": {
+          fr_name: "Boutefeu",
+          category: "recul",
+          severity: "elevee",
+          effect: "Gros dégâts de recul (33 %).",
+          counter: "Talent Torche (annule l'attaque Feu) ou endormir sans Faux-Chage."
+        },
+        "brave-bird": {
+          fr_name: "Rapace",
+          category: "recul",
+          severity: "elevee",
+          effect: "Gros dégâts de recul (33 %).",
+          counter: "Endormir immédiatement (Spore), éviter de descendre à 1 PV."
+        },
+        "wood-hammer": {
+          fr_name: "Martobois",
+          category: "recul",
+          severity: "elevee",
+          effect: "Gros dégâts de recul (33 %).",
+          counter: "Talent Herbivore (immunité Plante) ou Sommeil sans 1 PV."
+        },
+        "wild-charge": {
+          fr_name: "Éclair Fou",
+          category: "recul",
+          severity: "elevee",
+          effect: "Dégâts de recul (25 %).",
+          counter: "Type Sol ou talent Absorb-Volt / Paratonnerre."
+        },
+        "wave-crash": {
+          fr_name: "Aquatacle",
+          category: "recul",
+          severity: "elevee",
+          effect: "Gros dégâts de recul (33 %).",
+          counter: "Talent Absorb-Eau / Lavabo / Peau Sèche."
+        },
+        "head-smash": {
+          fr_name: "Fracass'Tête",
+          category: "recul",
+          severity: "critique",
+          effect: "Énormes dégâts de recul (50 %).",
+          counter: "Sommeil (Spore) et capture à PV élevés, jamais à 1 PV."
+        },
+        submission: {
+          fr_name: "Sacrifice",
+          category: "recul",
+          severity: "elevee",
+          effect: "Dégâts de recul (25 %).",
+          counter: "Type Spectre (immunité Combat)."
+        },
+        "steel-beam": {
+          fr_name: "Métalaser",
+          category: "auto_ko",
+          severity: "critique",
+          effect: "Coûte 50 % des PV max du lanceur même si l'attaque échoue.",
+          counter: "Sommeil immédiat (Spore) et capture rapide."
+        },
+        sandstorm: {
+          fr_name: "Tempête de Sable",
+          category: "meteo_statut",
+          severity: "moderee",
+          effect: "Dégâts météo chaque tour si la cible n'est pas Roche/Sol/Acier.",
+          counter: "Talent Ciel Gris (Akwakwak) ou Lunettes Filtre / changer la météo."
+        },
+        rest: {
+          fr_name: "Repos",
+          category: "soin",
+          severity: "moderee",
+          effect: "Restaure tous les PV et annule ton statut (Paralysie/Sommeil).",
+          counter: "Provoc (Taunt)."
+        }
+      };
+
+      const VERSION_FALLBACK_ORDER = [
+        "scarlet-violet",
+        "legends-arceus",
+        "brilliant-diamond-and-shining-pearl",
+        "sword-shield",
+        "lets-go-pikachu-lets-go-eevee",
+        "ultra-sun-ultra-moon"
+      ];
+
+      const POKEBALL_OPTIONS = [
+        "Poké Ball",
+        "Super Ball",
+        "Hyper Ball",
+        "Honor Ball",
+        "Luxe Ball",
+        "Rapide Ball",
+        "Sombre Ball",
+        "Chrono Ball",
+        "Faiblo Ball",
+        "Filet Ball",
+        "Scuba Ball",
+        "Bis Ball",
+        "Soin Ball",
+        "Masse Ball",
+        "Copain Ball",
+        "Lune Ball",
+        "Love Ball",
+        "Speed Ball",
+        "Niveau Ball",
+        "Appât Ball",
+        "Rêve Ball",
+        "Ultra Ball",
+        "Master Ball",
+        "Étrange Ball (Arceus)"
+      ];
+
+      /* =======================================================================
+         2. ÉTAT GLOBAL DE L'APPLICATION
+         ======================================================================= */
+      const state = {
+        pokedexFr: [],
+        profile: null,
+        hunts: [],
+        selectedPokemonId: 145,
+        currentPokemon: null,
+        activeTab: "compare",
+        acMatches: [],
+        acActiveIndex: -1
+      };
+
+      /* =======================================================================
+         3. UTILITAIRES GÉNÉRAUX (HTML, Accents, Maths, Formatage)
+         ======================================================================= */
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function normalizeSearch(str) {
+        return String(str ?? "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .trim();
+      }
+
+      function padId(id) {
+        return "#" + String(id).padStart(4, "0");
+      }
+
+      function formatNumber(n) {
+        return Number(n).toLocaleString("fr-FR");
+      }
+
+      function formatDenom(denom) {
+        return Number(denom.toFixed(2)).toString();
+      }
+
+      function formatDuration(seconds) {
+        const totalMinutes = Math.round(seconds / 60);
+        const hours = Math.floor(totalMinutes / 60);
+        const minutes = totalMinutes % 60;
+        if (hours === 0) return `${minutes} min`;
+        return `${hours}h ${String(minutes).padStart(2, "0")}`;
+      }
+
+      function cumulativeProbability(denominator, encounters) {
+        if (encounters <= 0 || denominator <= 1) return 0;
+        const p = 1 / denominator;
+        return 1 - Math.pow(1 - p, encounters);
+      }
+
+      function encountersForConfidence(denominator, confidence) {
+        const p = 1 / denominator;
+        return Math.ceil(Math.log(1 - confidence) / Math.log(1 - p));
+      }
+
+      function todayIso() {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      function generateId() {
+        return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      }
+
+      function fallbackSpriteUrl(label) {
+        return `https://placehold.co/160x160/1e293b/94a3b8?text=${encodeURIComponent(label || "Sprite")}`;
+      }
+
+      function showToast(message, type = "info") {
+        const container = document.getElementById("toastContainer");
+        const el = document.createElement("div");
+        el.className = `toast ${type}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.25s ease";
+          setTimeout(() => el.remove(), 260);
+        }, 3200);
+      }
+
+      function setLoading(isLoading, text = "Chargement...") {
+        const banner = document.getElementById("loadingBanner");
+        const label = document.getElementById("loadingText");
+        label.textContent = text;
+        banner.classList.toggle("show", isLoading);
+      }
+
+      /* =======================================================================
+         4. PERSISTANCE LOCALSTORAGE & GESTION SÉCURISÉE DU QUOTA
+         ======================================================================= */
+      function getDefaultProfile() {
+        const games = {};
+        for (const gid of GAMES_ORDER) {
+          games[gid] = { owned: true, shiny_charm: false };
+        }
+        return { games };
+      }
+
+      function loadProfile() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.PROFILE);
+          if (!raw) {
+            const def = getDefaultProfile();
+            saveProfile(def);
+            return def;
+          }
+          const parsed = JSON.parse(raw);
+          const merged = getDefaultProfile();
+          if (parsed && parsed.games) {
+            for (const gid of GAMES_ORDER) {
+              if (parsed.games[gid]) {
+                merged.games[gid] = {
+                  owned: Boolean(parsed.games[gid].owned),
+                  shiny_charm: Boolean(parsed.games[gid].owned && parsed.games[gid].shiny_charm)
+                };
+              }
+            }
+          }
+          return merged;
+        } catch (err) {
+          return getDefaultProfile();
+        }
+      }
+
+      function saveProfile(profile) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
+        } catch (err) {
+          evictOldPokemonCache(8);
+          try {
+            localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(profile));
+          } catch (_) {
+            showToast("Impossible d'enregistrer le profil (stockage navigateur plein).", "danger");
+          }
+        }
+      }
+
+      function loadHunts() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.HUNTS);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          return [];
+        }
+      }
+
+      function saveHunts(hunts) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.HUNTS, JSON.stringify(hunts));
+        } catch (err) {
+          evictOldPokemonCache(10);
+          try {
+            localStorage.setItem(STORAGE_KEYS.HUNTS, JSON.stringify(hunts));
+          } catch (_) {
+            showToast("Stockage local saturé : exporte tes données en JSON.", "danger");
+          }
+        }
+      }
+
+      function getPokemonLru() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.POKEMON_LRU);
+          const list = raw ? JSON.parse(raw) : [];
+          return Array.isArray(list) ? list : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function setPokemonLru(list) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.POKEMON_LRU, JSON.stringify(list));
+        } catch (_) {}
+      }
+
+      // Supprime uniquement les plus vieilles fiches Pokémon en cache (JAMAIS le profil ni les shasses)
+      function evictOldPokemonCache(count = 5) {
+        let lru = getPokemonLru();
+        const toRemove = lru.splice(0, Math.max(1, count));
+        for (const id of toRemove) {
+          try {
+            localStorage.removeItem(STORAGE_KEYS.POKEMON_PREFIX + id);
+          } catch (_) {}
+        }
+        // Si le LRU était vide, nettoyage de secours sur le préfixe Pokémon uniquement
+        if (toRemove.length === 0) {
+          const keys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(STORAGE_KEYS.POKEMON_PREFIX)) keys.push(k);
+          }
+          keys.slice(0, count).forEach((k) => {
+            try {
+              localStorage.removeItem(k);
+            } catch (_) {}
+          });
+        }
+        setPokemonLru(lru);
+      }
+
+      function savePokemonToCache(pokemon) {
+        const key = STORAGE_KEYS.POKEMON_PREFIX + pokemon.id;
+        const payload = JSON.stringify(pokemon);
+        for (let attempt = 0; attempt < 4; attempt++) {
+          try {
+            localStorage.setItem(key, payload);
+            const lru = getPokemonLru().filter((id) => id !== pokemon.id);
+            lru.push(pokemon.id);
+            setPokemonLru(lru);
+            return;
+          } catch (err) {
+            evictOldPokemonCache(6);
+          }
+        }
+      }
+
+      function loadPokemonFromCache(id) {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.POKEMON_PREFIX + id);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          // Rafraîchit la position LRU
+          const lru = getPokemonLru().filter((x) => x !== Number(id));
+          lru.push(Number(id));
+          setPokemonLru(lru);
+          return parsed;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      /* =======================================================================
+         5. CLIENT POKÉAPI + PARSEUR CSV FRANÇAIS
+         ======================================================================= */
+      function parseCsvLine(line) {
+        const result = [];
+        let current = "";
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+              current += '"';
+              i++;
+            } else {
+              inQuotes = !inQuotes;
+            }
+          } else if (ch === "," && !inQuotes) {
+            result.push(current);
+            current = "";
+          } else {
+            current += ch;
+          }
+        }
+        result.push(current);
+        return result;
+      }
+
+      async function fetchFrenchPokedexIndex() {
+        try {
+          const cached = localStorage.getItem(STORAGE_KEYS.POKEDEX_FR);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length > 800) {
+              return parsed;
+            }
+          }
+        } catch (_) {}
+
+        setLoading(true, "Téléchargement unique du Pokédex français...");
+        try {
+          const response = await fetch(FR_SPECIES_CSV_URL);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const text = await response.text();
+          const lines = text.split(/\r?\n/);
+          if (lines.length < 2) throw new Error("CSV Pokédex vide");
+
+          const headers = parseCsvLine(lines[0]);
+          const idxSpecies = headers.indexOf("pokemon_species_id");
+          const idxLang = headers.indexOf("local_language_id");
+          const idxName = headers.indexOf("name");
+
+          const entries = [];
+          for (let i = 1; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) continue;
+            const cols = parseCsvLine(line);
+            if (cols[idxLang] === "5") {
+              const id = parseInt(cols[idxSpecies], 10);
+              const frName = cols[idxName];
+              if (!isNaN(id) && frName) {
+                entries.push({
+                  id,
+                  fr_name: frName,
+                  search_norm: normalizeSearch(frName)
+                });
+              }
+            }
+          }
+
+          entries.sort((a, b) => a.id - b.id);
+          try {
+            localStorage.setItem(STORAGE_KEYS.POKEDEX_FR, JSON.stringify(entries));
+          } catch (_) {
+            evictOldPokemonCache(12);
+            try {
+              localStorage.setItem(STORAGE_KEYS.POKEDEX_FR, JSON.stringify(entries));
+            } catch (_) {}
+          }
+          return entries;
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function getPokemonData(id) {
+        const cached = loadPokemonFromCache(id);
+        if (cached) return cached;
+
+        setLoading(true, `Récupération de la fiche PokéAPI #${id}...`);
+        try {
+          const pokeRes = await fetch(`${POKEAPI_BASE}/pokemon/${id}`);
+          if (!pokeRes.ok) throw new Error(`Pokémon #${id} introuvable (HTTP ${pokeRes.status})`);
+          const rawPokemon = await pokeRes.json();
+
+          const speciesRes = await fetch(rawPokemon.species.url);
+          if (!speciesRes.ok) throw new Error(`Espèce introuvable (HTTP ${speciesRes.status})`);
+          const rawSpecies = await speciesRes.json();
+
+          const frEntry = (rawSpecies.names || []).find((n) => n.language && n.language.name === "fr");
+          const frName = frEntry ? frEntry.name : rawPokemon.name;
+
+          const levelUpMoves = {};
+          const versionGroupsSet = new Set();
+
+          for (const moveEntry of rawPokemon.moves || []) {
+            const moveSlug = moveEntry.move.name;
+            for (const detail of moveEntry.version_group_details || []) {
+              const vg = detail.version_group.name;
+              versionGroupsSet.add(vg);
+              if (detail.move_learn_method.name !== "level-up") continue;
+              if (!levelUpMoves[vg]) levelUpMoves[vg] = [];
+              levelUpMoves[vg].push({
+                slug: moveSlug,
+                level: detail.level_learned_at
+              });
+            }
+          }
+
+          for (const vg of Object.keys(levelUpMoves)) {
+            levelUpMoves[vg].sort((a, b) => {
+              if (a.level !== b.level) return a.level - b.level;
+              return a.slug.localeCompare(b.slug);
+            });
+          }
+
+          const homeSprites = (rawPokemon.sprites && rawPokemon.sprites.other && rawPokemon.sprites.other.home) || {};
+          const summary = {
+            id: rawPokemon.id,
+            slug: rawPokemon.name,
+            fr_name: frName,
+            types: (rawPokemon.types || []).map((t) => t.type.name),
+            is_legendary: Boolean(rawSpecies.is_legendary),
+            is_mythical: Boolean(rawSpecies.is_mythical),
+            is_baby: Boolean(rawSpecies.is_baby),
+            egg_groups: (rawSpecies.egg_groups || []).map((e) => e.name),
+            pokedexes: (rawSpecies.pokedex_numbers || []).map((p) => p.pokedex.name),
+            version_groups: Array.from(versionGroupsSet).sort(),
+            sprite_normal: homeSprites.front_default || (rawPokemon.sprites && rawPokemon.sprites.front_default) || "",
+            sprite_shiny: homeSprites.front_shiny || (rawPokemon.sprites && rawPokemon.sprites.front_shiny) || "",
+            level_up_moves: levelUpMoves
+          };
+
+          savePokemonToCache(summary);
+          return summary;
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      /* =======================================================================
+         6. MOTEUR MÉTIER : DISPONIBILITÉ, SHINY LOCKS, COMPARATEUR & ANTI-FAIL
+         ======================================================================= */
+      function getGameAvailability(pokemon, gameId) {
+        const dexes = new Set(pokemon.pokedexes || []);
+        const vgs = new Set(pokemon.version_groups || []);
+        const id = pokemon.id;
+
+        if (gameId === "lgpe") {
+          if (id <= 151) {
+            return { status: "available", reason: "Pokémon 1G présent dans Let's Go, Pikachu / Évoli." };
+          }
+          return { status: "unavailable", reason: "Absent de Let's Go (limité aux 151 Pokémon de Kanto)." };
+        }
+
+        if (gameId === "pla") {
+          if (dexes.has("hisui") || vgs.has("legends-arceus")) {
+            return { status: "available", reason: "Présent dans le Pokédex de Hisui." };
+          }
+          return { status: "unavailable", reason: "Absent de Légendes Pokémon : Arceus." };
+        }
+
+        if (gameId === "bdsp") {
+          if (id <= 493) {
+            return { status: "available", reason: "Pokémon 1G–4G présent dans DE/PS." };
+          }
+          return { status: "unavailable", reason: "Absent de DE/PS (limité aux générations 1 à 4)." };
+        }
+
+        if (gameId === "swsh") {
+          if (dexes.has("galar") || dexes.has("isle-of-armor") || dexes.has("crown-tundra") || vgs.has("sword-shield")) {
+            return { status: "available", reason: "Présent dans Épée/Bouclier (ou DLC)." };
+          }
+          return { status: "unavailable", reason: "Absent d'Épée/Bouclier." };
+        }
+
+        if (gameId === "sv") {
+          if (dexes.has("paldea") || dexes.has("kitakami") || dexes.has("blueberry") || vgs.has("scarlet-violet")) {
+            return { status: "available", reason: "Présent dans Écarlate/Violet (ou DLC)." };
+          }
+          return { status: "unavailable", reason: "Absent d'Écarlate/Violet." };
+        }
+
+        if (gameId === "plza") {
+          if (vgs.has("legends-za") || dexes.has("lumiose-city")) {
+            return { status: "available", reason: "Présent dans Légendes : Z-A." };
+          }
+          return {
+            status: "unknown",
+            reason: "PokéAPI n'indexe pas encore le Pokédex complet de Z-A (vérification manuelle requise)."
+          };
+        }
+
+        return { status: "unknown", reason: "Disponibilité non vérifiée." };
+      }
+
+      function checkShinyLock(pokemon, gameId) {
+        const slug = (pokemon.slug || "").toLowerCase();
+        const isSpecial = Boolean(pokemon.is_legendary || pokemon.is_mythical);
+
+        if (gameId === "sv" && isSpecial) {
+          return {
+            locked: true,
+            level: "hard",
+            reason: "Tous les Légendaires et Fabuleux (scénario, DLC et friandises de Jeffry Andise) sont Shiny-Lock dans Écarlate/Violet."
+          };
+        }
+
+        if (gameId === "pla" && isSpecial) {
+          return {
+            locked: true,
+            level: "hard",
+            reason: "Tous les Légendaires et Fabuleux sont Shiny-Lock dans Légendes : Arceus."
+          };
+        }
+
+        if (HARD_SHINY_LOCKS[gameId] && HARD_SHINY_LOCKS[gameId][slug]) {
+          return {
+            locked: true,
+            level: "hard",
+            reason: HARD_SHINY_LOCKS[gameId][slug]
+          };
+        }
+
+        if (SOFT_SHINY_LOCKS[gameId] && SOFT_SHINY_LOCKS[gameId][slug]) {
+          return {
+            locked: false,
+            level: "soft",
+            reason: SOFT_SHINY_LOCKS[gameId][slug]
+          };
+        }
+
+        return { locked: false, level: null, reason: null };
+      }
+
+      function compareMethodsForPokemon(pokemon, profile) {
+        const isSpecial = Boolean(pokemon.is_legendary || pokemon.is_mythical);
+        const cannotBreed = (pokemon.egg_groups || []).includes("no-eggs") && !pokemon.is_baby;
+
+        const validRows = [];
+        const excludedGames = [];
+
+        for (const gameId of GAMES_ORDER) {
+          const gameData = GAMES_DB[gameId];
+          const userGame = (profile.games && profile.games[gameId]) || { owned: false, shiny_charm: false };
+          if (!userGame.owned) continue;
+
+          const availability = getGameAvailability(pokemon, gameId);
+          if (availability.status === "unavailable") {
+            excludedGames.push({
+              game: gameData.name,
+              reason: `🚫 ${availability.reason}`
+            });
+            continue;
+          }
+
+          const lockInfo = checkShinyLock(pokemon, gameId);
+          if (lockInfo.locked) {
+            excludedGames.push({
+              game: gameData.name,
+              reason: `🔒 ${lockInfo.reason}`
+            });
+            continue;
+          }
+
+          const hasCharm = Boolean(userGame.shiny_charm);
+          const isUnknown = availability.status === "unknown";
+          const statusFlag = isUnknown ? "⚠️ À vérifier" : "✅ Présent";
+
+          for (const m of gameData.methods) {
+            const scope = m.target_scope || "all";
+            if (isSpecial && scope === "standard") continue;
+            if (!isSpecial && scope === "legendary") continue;
+            if (m.id.includes("masuda") && cannotBreed) continue;
+
+            const useCharm = hasCharm && m.shiny_charm_applies;
+            const denom = useCharm ? m.denominator_charm : m.denominator_base;
+            const avgSec = m.avg_seconds_per_encounter;
+
+            const expectedSec = denom * avgSec;
+            const p90Encounters = encountersForConfidence(denom, 0.90);
+            const p90Sec = p90Encounters * avgSec;
+
+            let note = m.notes;
+            if (lockInfo.level === "soft" && lockInfo.reason) {
+              note = `⚠️ ${lockInfo.reason} | ${note}`;
+            }
+
+            validRows.push({
+              game_id: gameId,
+              status: statusFlag,
+              game: gameData.name,
+              method: m.name,
+              rate: `1 / ${formatDenom(denom)}`,
+              charm_status: useCharm ? "Oui" : (!m.shiny_charm_applies ? "Inutile" : "Non"),
+              avg_time: formatDuration(expectedSec),
+              p90_time: formatDuration(p90Sec),
+              notes: note,
+              _sort_seconds: expectedSec,
+              _is_unknown: isUnknown
+            });
+          }
+        }
+
+        validRows.sort((a, b) => {
+          if (a._is_unknown !== b._is_unknown) return a._is_unknown ? 1 : -1;
+          return a._sort_seconds - b._sort_seconds;
+        });
+
+        return { validRows, excludedGames };
+      }
+
+      function analyzeAntiFail(pokemon, encounterLevel, requestedVersionGroup) {
+        const allVgMoves = pokemon.level_up_moves || {};
+        let usedVersion = requestedVersionGroup;
+        let fallbackWarning = null;
+
+        if (!allVgMoves[requestedVersionGroup]) {
+          let found = null;
+          for (const candidate of VERSION_FALLBACK_ORDER) {
+            if (allVgMoves[candidate]) {
+              found = candidate;
+              break;
+            }
+          }
+          usedVersion = found || Object.keys(allVgMoves)[0] || "";
+          fallbackWarning = usedVersion
+            ? `Moveset indisponible pour '${requestedVersionGroup}' dans PokéAPI. Analyse basée sur '${usedVersion}' (vérifie en jeu).`
+            : `Aucun moveset par montée de niveau trouvé dans PokéAPI pour ce Pokémon.`;
+        }
+
+        const movesForVersion = allVgMoves[usedVersion] || [];
+        const learnedUpToLevel = movesForVersion.filter((m) => m.level <= encounterLevel);
+        const likelyActiveMoves = learnedUpToLevel.slice(-4);
+        const earlierMoves = learnedUpToLevel.slice(0, Math.max(0, learnedUpToLevel.length - 4));
+
+        function extractThreats(list) {
+          const threats = [];
+          const seen = new Set();
+          for (const move of list) {
+            const slug = move.slug;
+            if (DANGEROUS_MOVES[slug] && !seen.has(slug)) {
+              seen.add(slug);
+              const info = DANGEROUS_MOVES[slug];
+              threats.push({
+                slug,
+                fr_name: info.fr_name,
+                learned_at: move.level,
+                category: info.category,
+                severity: info.severity,
+                effect: info.effect,
+                counter: info.counter
+              });
+            }
+          }
+          return threats;
+        }
+
+        const activeThreats = extractThreats(likelyActiveMoves);
+        const earlierThreats = extractThreats(earlierMoves);
+
+        const recommendedCounters = [];
+        for (const t of activeThreats) {
+          if (!recommendedCounters.includes(t.counter)) {
+            recommendedCounters.push(t.counter);
+          }
+        }
+
+        return {
+          versionUsed: usedVersion,
+          fallbackWarning,
+          likelyActiveMoves,
+          activeThreats,
+          earlierThreats,
+          recommendedCounters,
+          isSafe: activeThreats.length === 0
+        };
+      }
+
+      /* =======================================================================
+         7. RENDU DE L'INTERFACE
+         ======================================================================= */
+      function renderSidebar() {
+        const container = document.getElementById("gamesProfileList");
+        container.innerHTML = GAMES_ORDER.map((gid) => {
+          const game = GAMES_DB[gid];
+          const prof = state.profile.games[gid] || { owned: true, shiny_charm: false };
+          return `
+            <div class="game-profile-card ${prof.owned ? "owned" : ""}">
+              <div class="game-profile-name">${escapeHtml(game.name)}</div>
+              <div class="game-toggles">
+                <label class="check-label">
+                  <input type="checkbox" data-profile-own="${gid}" ${prof.owned ? "checked" : ""} />
+                  <span>Possédé</span>
+                </label>
+                <label class="check-label ${prof.owned ? "" : "disabled"}">
+                  <input type="checkbox" data-profile-charm="${gid}" ${prof.shiny_charm ? "checked" : ""} ${prof.owned ? "" : "disabled"} />
+                  <span>Charme ✨</span>
+                </label>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        container.querySelectorAll("input[data-profile-own]").forEach((cb) => {
+          cb.addEventListener("change", (e) => {
+            const gid = e.target.getAttribute("data-profile-own");
+            const owned = e.target.checked;
+            state.profile.games[gid].owned = owned;
+            if (!owned) state.profile.games[gid].shiny_charm = false;
+            saveProfile(state.profile);
+            renderSidebar();
+            renderAllTabs();
+          });
+        });
+
+        container.querySelectorAll("input[data-profile-charm]").forEach((cb) => {
+          cb.addEventListener("change", (e) => {
+            const gid = e.target.getAttribute("data-profile-charm");
+            state.profile.games[gid].shiny_charm = e.target.checked;
+            saveProfile(state.profile);
+            renderAllTabs();
+          });
+        });
+      }
+
+      function renderTargetSummary() {
+        const poke = state.currentPokemon;
+        if (!poke) return;
+
+        const mini = document.getElementById("targetMiniSprite");
+        mini.src = poke.sprite_shiny || poke.sprite_normal || fallbackSpriteUrl(poke.fr_name);
+        mini.alt = poke.fr_name;
+        mini.onerror = () => { mini.src = fallbackSpriteUrl(poke.fr_name); };
+
+        document.getElementById("targetHeading").textContent = `${padId(poke.id)} — ${poke.fr_name}`;
+
+        const badges = [];
+        for (const t of poke.types || []) {
+          const fr = TYPE_NAMES_FR[t] || t;
+          const bg = TYPE_COLORS[t] || "#475569";
+          badges.push(`<span class="badge badge-type" style="background:${bg};">${escapeHtml(fr)}</span>`);
+        }
+        if (poke.is_legendary) {
+          badges.push(`<span class="badge badge-gold">⭐ Légendaire</span>`);
+        }
+        if (poke.is_mythical) {
+          badges.push(`<span class="badge badge-gold">🌟 Fabuleux</span>`);
+        }
+        document.getElementById("targetBadges").innerHTML = badges.join("");
+      }
+
+      function renderCompareTab() {
+        const poke = state.currentPokemon;
+        if (!poke) return;
+
+        document.getElementById("compareTitle").textContent = `⏱️ Meilleures options pour ${poke.fr_name}`;
+
+        const { validRows, excludedGames } = compareMethodsForPokemon(poke, state.profile);
+        const bestBanner = document.getElementById("compareBestBanner");
+        const tableContainer = document.getElementById("compareTableContainer");
+
+        const ownedCount = GAMES_ORDER.filter((gid) => state.profile.games[gid]?.owned).length;
+
+        if (ownedCount === 0) {
+          bestBanner.innerHTML = `<div class="alert alert-warning">Coche au moins un jeu dans <strong>Mes Jeux &amp; Charmes</strong> pour afficher le comparateur.</div>`;
+          tableContainer.innerHTML = "";
+        } else if (validRows.length === 0) {
+          bestBanner.innerHTML = `
+            <div class="alert alert-danger">
+              Aucune méthode de shasse valide trouvée pour <strong>${escapeHtml(poke.fr_name)}</strong>
+              parmi les jeux cochés dans ton profil (absent ou Shiny-Lock partout).
+            </div>
+          `;
+          tableContainer.innerHTML = "";
+        } else {
+          const best = validRows[0];
+          if (best._is_unknown) {
+            bestBanner.innerHTML = `
+              <div class="alert alert-warning">
+                Aucune option 100 % confirmée dans tes jeux pour <strong>${escapeHtml(poke.fr_name)}</strong>.
+                Vérifie la disponibilité manuelle dans les jeux marqués « À vérifier ».
+              </div>
+            `;
+          } else {
+            bestBanner.innerHTML = `
+              <div class="alert alert-success">
+                🏆 <strong>Meilleure option :</strong> <strong>${escapeHtml(best.method)}</strong> sur
+                <em>${escapeHtml(best.game)}</em> — moyenne estimée : <strong>${escapeHtml(best.avg_time)}</strong>
+                (taux ${escapeHtml(best.rate)}).
+              </div>
+            `;
+          }
+
+          tableContainer.innerHTML = `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Statut</th>
+                    <th>Jeu</th>
+                    <th>Méthode</th>
+                    <th>Taux</th>
+                    <th>Charme actif</th>
+                    <th>Temps moyen</th>
+                    <th>Seuil 90 % (poisse)</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${validRows.map((r) => `
+                    <tr>
+                      <td>${escapeHtml(r.status)}</td>
+                      <td><strong>${escapeHtml(r.game)}</strong></td>
+                      <td>${escapeHtml(r.method)}</td>
+                      <td><code>${escapeHtml(r.rate)}</code></td>
+                      <td>${
+                        r.charm_status === "Oui"
+                          ? `<span class="badge badge-emerald">Oui</span>`
+                          : r.charm_status === "Inutile"
+                            ? `<span class="badge badge-muted">Inutile</span>`
+                            : `<span class="badge badge-warning">Non</span>`
+                      }</td>
+                      <td><strong>${escapeHtml(r.avg_time)}</strong></td>
+                      <td>${escapeHtml(r.p90_time)}</td>
+                      <td class="notes-cell">${escapeHtml(r.notes)}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+
+        const excludedCard = document.getElementById("excludedGamesCard");
+        const excludedContainer = document.getElementById("excludedGamesContainer");
+        if (excludedGames.length > 0) {
+          excludedCard.style.display = "block";
+          excludedContainer.innerHTML = `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Jeu</th>
+                    <th>Raison</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${excludedGames.map((e) => `
+                    <tr>
+                      <td><strong>${escapeHtml(e.game)}</strong></td>
+                      <td>${escapeHtml(e.reason)}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+        } else {
+          excludedCard.style.display = "none";
+        }
+      }
+
+      function renderAntiFailTab() {
+        const poke = state.currentPokemon;
+        if (!poke) return;
+
+        document.getElementById("antifailTitle").textContent = `🛡️ Préparer la capture de ${poke.fr_name}`;
+
+        const gameSelect = document.getElementById("antifailGameSelect");
+        const selectedGameId = gameSelect.value || GAMES_ORDER[0];
+        const gameData = GAMES_DB[selectedGameId];
+        const levelInput = document.getElementById("antifailLevelInput");
+        const level = Math.min(100, Math.max(1, parseInt(levelInput.value, 10) || 70));
+
+        // Bannières disponibilité & Shiny Lock
+        const banners = [];
+        const availability = getGameAvailability(poke, selectedGameId);
+        if (availability.status === "unavailable") {
+          banners.push(`
+            <div class="alert alert-danger">
+              🚫 <strong>INDISPONIBLE (${escapeHtml(gameData.name)}) :</strong> ${escapeHtml(availability.reason)}
+            </div>
+          `);
+        } else if (availability.status === "unknown") {
+          banners.push(`
+            <div class="alert alert-info">
+              ⚠️ ${escapeHtml(availability.reason)}
+            </div>
+          `);
+        }
+
+        const lockInfo = checkShinyLock(poke, selectedGameId);
+        if (lockInfo.locked) {
+          banners.push(`
+            <div class="alert alert-danger">
+              🔒 <strong>ALERTE SHINY LOCK (${escapeHtml(gameData.name)}) :</strong> ${escapeHtml(lockInfo.reason)}
+            </div>
+          `);
+        } else if (lockInfo.level === "soft") {
+          banners.push(`
+            <div class="alert alert-warning">
+              ⚠️ <strong>ATTENTION (${escapeHtml(gameData.name)}) :</strong> ${escapeHtml(lockInfo.reason)}
+            </div>
+          `);
+        }
+        document.getElementById("antifailBanners").innerHTML = banners.join("");
+
+        // Sprites Normal vs Shiny
+        const imgNormal = document.getElementById("afSpriteNormal");
+        const imgShiny = document.getElementById("afSpriteShiny");
+        imgNormal.src = poke.sprite_normal || fallbackSpriteUrl("Normal");
+        imgNormal.onerror = () => { imgNormal.src = fallbackSpriteUrl("Normal"); };
+        imgShiny.src = poke.sprite_shiny || fallbackSpriteUrl("Shiny");
+        imgShiny.onerror = () => { imgShiny.src = fallbackSpriteUrl("Shiny"); };
+
+        // Analyse Anti-Fail
+        const report = analyzeAntiFail(poke, level, gameData.pokeapi_version_group);
+        const verdictEl = document.getElementById("antifailVerdict");
+        const verdictBlocks = [];
+
+        if (report.fallbackWarning) {
+          verdictBlocks.push(`<div class="alert alert-info">ℹ️ ${escapeHtml(report.fallbackWarning)}</div>`);
+        }
+
+        if (report.isSafe) {
+          verdictBlocks.push(`
+            <div class="alert alert-success">
+              ✅ <strong>STATUT : SAFE</strong><br />
+              Aucune attaque critique détectée dans le moveset probable au niveau ${level}.
+            </div>
+          `);
+        } else {
+          verdictBlocks.push(`
+            <div class="alert alert-danger">
+              🚨 <strong>DANGER — ${report.activeThreats.length} MENACE(S) ACTIVE(S)</strong><br />
+              Ne lance pas la shasse sans contre adapté dans ton équipe.
+              <div style="margin-top:10px;"><strong>Contres recommandés :</strong></div>
+              <ul class="counter-list">
+                ${report.recommendedCounters.map((c) => `<li>${escapeHtml(c)}</li>`).join("")}
+              </ul>
+            </div>
+          `);
+        }
+        verdictEl.innerHTML = verdictBlocks.join("");
+
+        // Détail des menaces actives
+        const detailEl = document.getElementById("antifailThreatsDetail");
+        if (report.activeThreats.length > 0) {
+          detailEl.innerHTML = `
+            <h3 class="subsection-title">Détail des attaques à risque dans le moveset probable</h3>
+            <div class="threat-cards">
+              ${report.activeThreats.map((t) => {
+                const badge = t.severity === "critique" ? "🔴 CRITIQUE" : (t.severity === "elevee" ? "🟠 ATTENTION" : "🟡 MODÉRÉE");
+                return `
+                  <div class="threat-card ${t.severity === "critique" ? "critique" : ""}">
+                    <div><strong>${badge} — ${escapeHtml(t.fr_name)}</strong> (apprise Nv.${t.learned_at}) : ${escapeHtml(t.effect)}</div>
+                    <div>👉 <strong>Contre :</strong> ${escapeHtml(t.counter)}</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          `;
+        } else {
+          detailEl.innerHTML = "";
+        }
+
+        // Attaques dangereuses apprises plus tôt
+        const earlierEl = document.getElementById("antifailEarlierCaption");
+        if (report.earlierThreats.length > 0) {
+          earlierEl.style.display = "block";
+          earlierEl.textContent =
+            "ℹ️ Attaques dangereuses apprises plus tôt (normalement oubliées à ce niveau, sauf cas spécial) : " +
+            report.earlierThreats.map((t) => `${t.fr_name} (Nv.${t.learned_at})`).join(", ");
+        } else {
+          earlierEl.style.display = "none";
+        }
+
+        // 4 attaques probables
+        const movesEl = document.getElementById("antifailLikelyMoves");
+        if (report.likelyActiveMoves.length === 0) {
+          movesEl.innerHTML = `<span class="muted-note">Aucune attaque trouvée dans la table de montée de niveau.</span>`;
+        } else {
+          movesEl.innerHTML = report.likelyActiveMoves.map((m) => {
+            const danger = DANGEROUS_MOVES[m.slug];
+            const label = danger ? `${danger.fr_name} (${m.slug}) — Nv.${m.level}` : `${m.slug} — Nv.${m.level}`;
+            return `<span class="move-pill ${danger ? "danger-move" : ""}">${escapeHtml(label)}</span>`;
+          }).join("");
+        }
+      }
+
+      function populateNewHuntForm() {
+        const poke = state.currentPokemon;
+        if (poke) {
+          document.getElementById("newHuntSummaryText").textContent =
+            `➕ Lancer une nouvelle shasse pour ${poke.fr_name}`;
+        }
+
+        const gameSelect = document.getElementById("newHuntGameSelect");
+        const prevGame = gameSelect.value;
+        const ownedIds = GAMES_ORDER.filter((gid) => state.profile.games[gid]?.owned);
+        const optionsIds = ownedIds.length > 0 ? ownedIds : GAMES_ORDER;
+
+        gameSelect.innerHTML = optionsIds
+          .map((gid) => `<option value="${gid}">${escapeHtml(GAMES_DB[gid].name)}</option>`)
+          .join("");
+
+        if (optionsIds.includes(prevGame)) {
+          gameSelect.value = prevGame;
+        }
+        updateNewHuntMethodsAndPreview();
+      }
+
+      function updateNewHuntMethodsAndPreview() {
+        const gameId = document.getElementById("newHuntGameSelect").value || GAMES_ORDER[0];
+        const methodSelect = document.getElementById("newHuntMethodSelect");
+        const prevMethod = methodSelect.value;
+        const methods = GAMES_DB[gameId].methods;
+
+        methodSelect.innerHTML = methods
+          .map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`)
+          .join("");
+
+        if (methods.some((m) => m.id === prevMethod)) {
+          methodSelect.value = prevMethod;
+        }
+        renderNewHuntWarningsAndOdds();
+      }
+
+      function renderNewHuntWarningsAndOdds() {
+        const poke = state.currentPokemon;
+        const gameId = document.getElementById("newHuntGameSelect").value || GAMES_ORDER[0];
+        const methodId = document.getElementById("newHuntMethodSelect").value;
+        const method = GAMES_DB[gameId].methods.find((m) => m.id === methodId) || GAMES_DB[gameId].methods[0];
+
+        const warnBox = document.getElementById("newHuntWarnings");
+        const warns = [];
+        if (poke) {
+          const avail = getGameAvailability(poke, gameId);
+          const lock = checkShinyLock(poke, gameId);
+          if (avail.status === "unavailable") {
+            warns.push(`<div class="alert alert-warning">🚫 <strong>Attention :</strong> ${escapeHtml(avail.reason)}</div>`);
+          } else if (avail.status === "unknown") {
+            warns.push(`<div class="alert alert-info">⚠️ ${escapeHtml(avail.reason)}</div>`);
+          }
+          if (lock.locked) {
+            warns.push(`<div class="alert alert-danger">🔒 <strong>Attention Shiny Lock :</strong> ${escapeHtml(lock.reason)}</div>`);
+          } else if (lock.level === "soft") {
+            warns.push(`<div class="alert alert-warning">⚠️ ${escapeHtml(lock.reason)}</div>`);
+          }
+        }
+        warnBox.innerHTML = warns.join("");
+
+        const hasCharm = Boolean(state.profile.games[gameId]?.shiny_charm);
+        const useCharm = hasCharm && method.shiny_charm_applies;
+        const denom = useCharm ? method.denominator_charm : method.denominator_base;
+
+        document.getElementById("newHuntOddsPreview").innerHTML =
+          `Taux retenu d'après ton profil : <strong>1 / ${formatDenom(denom)}</strong> (${useCharm ? "Charme actif" : "sans Charme"})`;
+      }
+
+      function renderHuntsTab() {
+        populateNewHuntForm();
+
+        const activeHunts = state.hunts.filter((h) => h.status === "active");
+        const capturedHunts = state.hunts.filter((h) => h.status === "captured");
+
+        document.getElementById("activeHuntsBadge").textContent = String(activeHunts.length);
+        document.getElementById("activeHuntsTitle").textContent = `🔥 Shasses en cours (${activeHunts.length})`;
+        document.getElementById("capturedHuntsTitle").textContent = `🏆 Journal des Shinies capturés (${capturedHunts.length})`;
+
+        // Rendu des shasses actives
+        const activeContainer = document.getElementById("activeHuntsContainer");
+        if (activeHunts.length === 0) {
+          activeContainer.innerHTML = `
+            <div class="alert alert-info">
+              Aucune shasse en cours. Sélectionne un Pokémon tout en haut puis ouvre le bloc
+              <strong>« Lancer une nouvelle shasse »</strong> ci-dessus.
+            </div>
+          `;
+        } else {
+          activeContainer.innerHTML = activeHunts.map((h) => {
+            const enc = Number(h.encounters) || 0;
+            const denom = Number(h.denominator) || 4096;
+            const prob = cumulativeProbability(denom, enc) * 100;
+            const estTime = formatDuration(enc * (Number(h.avg_seconds) || 20));
+            const pctBar = Math.min((enc / denom) * 100, 100);
+            const overOdds = enc > denom;
+            const sprite = h.sprite_shiny || fallbackSpriteUrl(h.pokemon_name);
+
+            return `
+              <div class="hunt-card" data-hunt-id="${escapeHtml(h.id)}">
+                <div class="hunt-sprite-box">
+                  <img src="${escapeHtml(sprite)}" alt="${escapeHtml(h.pokemon_name)}" onerror="this.src='${fallbackSpriteUrl(h.pokemon_name)}'" />
+                </div>
+
+                <div class="hunt-info">
+                  <h4>${padId(h.pokemon_id)} — ${escapeHtml(h.pokemon_name)}</h4>
+                  <div class="hunt-sub">${escapeHtml(h.game_name)} • ${escapeHtml(h.method_name)}</div>
+                  <div class="hunt-stats-row">
+                    <span><strong>${formatNumber(enc)}</strong> rencontres</span>
+                    <span>Taux <strong>1/${formatDenom(denom)}</strong></span>
+                    <span>Proba cumulée : <strong>${prob.toFixed(1)} %</strong></span>
+                    <span>Temps est. : <strong>${escapeHtml(estTime)}</strong></span>
+                  </div>
+                  <div class="progress-track" title="Progression vers 1x le taux (${formatDenom(denom)} rencontres)">
+                    <div class="progress-fill ${overOdds ? "over-odds" : ""}" style="width:${pctBar.toFixed(1)}%;"></div>
+                  </div>
+                  <p class="muted-note">
+                    ${h.notes ? `📝 ${escapeHtml(h.notes)} • ` : ""}Démarrée le ${escapeHtml(h.started_at || "-")}
+                  </p>
+                </div>
+
+                <div class="hunt-controls">
+                  <div class="inc-grid">
+                    <button class="btn btn-sm" type="button" data-inc-id="${h.id}" data-delta="1">+1</button>
+                    <button class="btn btn-sm" type="button" data-inc-id="${h.id}" data-delta="5">+5</button>
+                    <button class="btn btn-sm" type="button" data-inc-id="${h.id}" data-delta="10">+10</button>
+                    <button class="btn btn-sm" type="button" data-inc-id="${h.id}" data-delta="50">+50</button>
+                  </div>
+                  <div class="action-grid">
+                    <button class="btn btn-sm" type="button" data-edit-id="${h.id}">✏️ Saisir</button>
+                    <button class="btn btn-sm btn-success" type="button" data-capture-id="${h.id}">✨ Capturé !</button>
+                    <button class="btn btn-sm btn-danger" type="button" data-delete-id="${h.id}" title="Supprimer">🗑️</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          // Événements boutons des cartes actives
+          activeContainer.querySelectorAll("[data-inc-id]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const id = btn.getAttribute("data-inc-id");
+              const delta = parseInt(btn.getAttribute("data-delta"), 10);
+              const hunt = state.hunts.find((h) => h.id === id);
+              if (!hunt) return;
+              hunt.encounters = Math.max(0, (Number(hunt.encounters) || 0) + delta);
+              saveHunts(state.hunts);
+              renderHuntsTab();
+            });
+          });
+
+          activeContainer.querySelectorAll("[data-edit-id]").forEach((btn) => {
+            btn.addEventListener("click", () => openEditCounterModal(btn.getAttribute("data-edit-id")));
+          });
+
+          activeContainer.querySelectorAll("[data-capture-id]").forEach((btn) => {
+            btn.addEventListener("click", () => openCaptureModal(btn.getAttribute("data-capture-id")));
+          });
+
+          activeContainer.querySelectorAll("[data-delete-id]").forEach((btn) => {
+            btn.addEventListener("click", () => openDeleteHuntModal(btn.getAttribute("data-delete-id")));
+          });
+        }
+
+        // Rendu du journal des captures
+        const kpiEl = document.getElementById("capturedKpiContainer");
+        const tableEl = document.getElementById("capturedTableContainer");
+        const csvBtn = document.getElementById("exportCsvBtn");
+
+        if (capturedHunts.length === 0) {
+          kpiEl.style.display = "none";
+          csvBtn.style.display = "none";
+          tableEl.innerHTML = `<p class="muted-note">Ton tableau de chasse est encore vide. Fais tomber les étoiles !</p>`;
+        } else {
+          const totalEnc = capturedHunts.reduce((acc, h) => acc + (Number(h.encounters) || 0), 0);
+          const underOdds = capturedHunts.filter((h) => (Number(h.encounters) || 0) <= (Number(h.denominator) || 4096)).length;
+          const pctUnder = Math.round((underOdds / capturedHunts.length) * 100);
+
+          kpiEl.style.display = "grid";
+          csvBtn.style.display = "inline-flex";
+          kpiEl.innerHTML = `
+            <div class="kpi-card highlight">
+              <span class="kpi-label">Total capturés</span>
+              <span class="kpi-value">${capturedHunts.length}</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Rencontres cumulées</span>
+              <span class="kpi-value">${formatNumber(totalEnc)}</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Sous le taux (chance)</span>
+              <span class="kpi-value">${pctUnder} % <small style="font-size:0.85rem; color:var(--text-secondary);">(${underOdds}/${capturedHunts.length})</small></span>
+            </div>
+          `;
+
+          tableEl.innerHTML = `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>N°</th>
+                    <th>Pokémon</th>
+                    <th>Jeu</th>
+                    <th>Méthode</th>
+                    <th>Rencontres</th>
+                    <th>Taux</th>
+                    <th>Ball</th>
+                    <th>Notes</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${capturedHunts.map((h) => `
+                    <tr>
+                      <td style="white-space:nowrap;">${escapeHtml(h.captured_at || "-")}</td>
+                      <td><code>${padId(h.pokemon_id)}</code></td>
+                      <td><strong>${escapeHtml(h.pokemon_name)}</strong></td>
+                      <td>${escapeHtml(h.game_name)}</td>
+                      <td>${escapeHtml(h.method_name)}</td>
+                      <td><strong>${formatNumber(h.encounters)}</strong></td>
+                      <td><code>1 / ${formatDenom(Number(h.denominator))}</code></td>
+                      <td>${escapeHtml(h.ball || "-")}</td>
+                      <td class="notes-cell">${escapeHtml(h.notes || "")}</td>
+                      <td style="white-space:nowrap;">
+                        <button class="btn btn-sm" type="button" data-reopen-id="${h.id}" title="Remettre en cours">↩️</button>
+                        <button class="btn btn-sm btn-danger" type="button" data-delete-id="${h.id}" title="Supprimer">🗑️</button>
+                      </td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+
+          tableEl.querySelectorAll("[data-reopen-id]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const id = btn.getAttribute("data-reopen-id");
+              const hunt = state.hunts.find((h) => h.id === id);
+              if (!hunt) return;
+              hunt.status = "active";
+              hunt.captured_at = null;
+              saveHunts(state.hunts);
+              renderHuntsTab();
+              showToast(`Shasse de ${hunt.pokemon_name} remise en cours.`);
+            });
+          });
+
+          tableEl.querySelectorAll("[data-delete-id]").forEach((btn) => {
+            btn.addEventListener("click", () => openDeleteHuntModal(btn.getAttribute("data-delete-id")));
+          });
+        }
+      }
+
+      function populateRngMethods() {
+        const gameId = document.getElementById("rngGameSelect").value || GAMES_ORDER[0];
+        const methodSelect = document.getElementById("rngMethodSelect");
+        const prev = methodSelect.value;
+        const methods = GAMES_DB[gameId].methods;
+
+        methodSelect.innerHTML = methods
+          .map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`)
+          .join("");
+
+        if (methods.some((m) => m.id === prev)) {
+          methodSelect.value = prev;
+        }
+        renderRngTab();
+      }
+
+      function renderRngTab() {
+        const gameId = document.getElementById("rngGameSelect").value || GAMES_ORDER[0];
+        const methodId = document.getElementById("rngMethodSelect").value;
+        const method = GAMES_DB[gameId].methods.find((m) => m.id === methodId) || GAMES_DB[gameId].methods[0];
+        const encounters = Math.max(0, parseInt(document.getElementById("rngEncountersInput").value, 10) || 0);
+
+        const hasCharm = Boolean(state.profile.games[gameId]?.shiny_charm);
+        const useCharm = hasCharm && method.shiny_charm_applies;
+        const denom = useCharm ? method.denominator_charm : method.denominator_base;
+
+        const prob = cumulativeProbability(denom, encounters) * 100;
+        const p50 = encountersForConfidence(denom, 0.50);
+        const p90 = encountersForConfidence(denom, 0.90);
+        const elapsedSec = encounters * method.avg_seconds_per_encounter;
+
+        document.getElementById("rngMetricsGrid").innerHTML = `
+          <div class="kpi-card">
+            <span class="kpi-label">Taux effectif</span>
+            <span class="kpi-value">1 / ${formatDenom(denom)}</span>
+          </div>
+          <div class="kpi-card highlight">
+            <span class="kpi-label">Proba cumulée</span>
+            <span class="kpi-value">${prob.toFixed(1)} %</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Médiane (50 %) / Poisse (90 %)</span>
+            <span class="kpi-value">${formatNumber(p50)} / ${formatNumber(p90)}</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Temps déjà investi (est.)</span>
+            <span class="kpi-value">${escapeHtml(formatDuration(elapsedSec))}</span>
+          </div>
+        `;
+
+        const gaugeFill = document.getElementById("rngGaugeFill");
+        gaugeFill.style.width = `${Math.min(prob, 100).toFixed(1)}%`;
+        if (prob < 50) {
+          gaugeFill.style.background = "linear-gradient(90deg, #38bdf8, #10b981)";
+        } else if (prob < 80) {
+          gaugeFill.style.background = "linear-gradient(90deg, #f59e0b, #fbbf24)";
+        } else {
+          gaugeFill.style.background = "linear-gradient(90deg, #f97316, #ef4444)";
+        }
+
+        let alertClass = "alert-info";
+        let msg = "";
+        if (encounters === 0) {
+          alertClass = "alert-info";
+          msg = "Lance la shasse avant de venir pleurer sur tes stats.";
+        } else if (prob < 50) {
+          alertClass = "alert-info";
+          msg = "Tu es encore sous la médiane : rien d'anormal, continue à grinder.";
+        } else if (prob < 80) {
+          alertClass = "alert-warning";
+          msg = "Tu es dans le ventre mou de la courbe. Statistique standard, lâche rien.";
+        } else if (prob < 95) {
+          alertClass = "alert-danger";
+          msg = "Officiellement en phase de poisse. Tu fais partie des derniers malchanceux.";
+        } else {
+          alertClass = "alert-danger";
+          msg = "Là, le jeu te manque clairement de respect. Vérifie au passage que ce n'est pas un Shiny Lock.";
+        }
+
+        document.getElementById("rngVerdictBanner").innerHTML = `<div class="alert ${alertClass}">${escapeHtml(msg)}</div>`;
+      }
+
+      function renderAllTabs() {
+        renderTargetSummary();
+        renderCompareTab();
+        renderAntiFailTab();
+        renderHuntsTab();
+        renderRngTab();
+      }
+
+      /* =======================================================================
+         8. MODALES PERSONNALISÉES
+         ======================================================================= */
+      function openModal(title, bodyHtml, buttons) {
+        const backdrop = document.getElementById("modalBackdrop");
+        document.getElementById("modalTitle").textContent = title;
+        const bodyEl = document.getElementById("modalBody");
+        const actionsEl = document.getElementById("modalActions");
+        bodyEl.innerHTML = bodyHtml;
+        actionsEl.innerHTML = "";
+
+        for (const cfg of buttons) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = cfg.className || "btn";
+          btn.textContent = cfg.label;
+          btn.addEventListener("click", () => {
+            if (cfg.onClick) cfg.onClick();
+          });
+          actionsEl.appendChild(btn);
+        }
+
+        backdrop.classList.add("open");
+      }
+
+      function closeModal() {
+        document.getElementById("modalBackdrop").classList.remove("open");
+      }
+
+      function openEditCounterModal(huntId) {
+        const hunt = state.hunts.find((h) => h.id === huntId);
+        if (!hunt) return;
+
+        openModal(
+          `✏️ Modifier le compteur — ${hunt.pokemon_name}`,
+          `
+            <label class="field-label" for="modalCounterInput">Nouveau nombre de rencontres</label>
+            <input id="modalCounterInput" class="input-control" type="number" min="0" value="${Number(hunt.encounters) || 0}" />
+          `,
+          [
+            { label: "Annuler", className: "btn", onClick: closeModal },
+            {
+              label: "Appliquer",
+              className: "btn btn-primary",
+              onClick: () => {
+                const val = parseInt(document.getElementById("modalCounterInput").value, 10);
+                hunt.encounters = isNaN(val) ? 0 : Math.max(0, val);
+                saveHunts(state.hunts);
+                closeModal();
+                renderHuntsTab();
+                showToast("Compteur mis à jour.", "success");
+              }
+            }
+          ]
+        );
+        setTimeout(() => {
+          const inp = document.getElementById("modalCounterInput");
+          if (inp) { inp.focus(); inp.select(); }
+        }, 40);
+      }
+
+      function openCaptureModal(huntId) {
+        const hunt = state.hunts.find((h) => h.id === huntId);
+        if (!hunt) return;
+
+        const ballOpts = POKEBALL_OPTIONS
+          .map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`)
+          .join("");
+
+        openModal(
+          `✨ Félicitations ! Capture de ${hunt.pokemon_name}`,
+          `
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div>
+                <label class="field-label" for="modalBallSelect">Ball utilisée</label>
+                <select id="modalBallSelect" class="select-control">${ballOpts}</select>
+              </div>
+              <div>
+                <label class="field-label" for="modalCapNote">Note finale (nature, taille, surnom...)</label>
+                <input id="modalCapNote" class="input-control" type="text" value="${escapeHtml(hunt.notes || "")}" placeholder="Ex : Rigide, Ultra-Ball, trouvé au 1er sandwich" />
+              </div>
+            </div>
+          `,
+          [
+            { label: "Annuler", className: "btn", onClick: closeModal },
+            {
+              label: "✨ Valider la capture",
+              className: "btn btn-primary",
+              onClick: () => {
+                hunt.status = "captured";
+                hunt.captured_at = todayIso();
+                hunt.ball = document.getElementById("modalBallSelect").value;
+                hunt.notes = document.getElementById("modalCapNote").value.trim();
+                saveHunts(state.hunts);
+                closeModal();
+                renderHuntsTab();
+                showToast(`✨ ${hunt.pokemon_name} ajouté au journal des captures !`, "success");
+              }
+            }
+          ]
+        );
+      }
+
+      function openDeleteHuntModal(huntId) {
+        const hunt = state.hunts.find((h) => h.id === huntId);
+        if (!hunt) return;
+
+        openModal(
+          "🗑️ Supprimer cette shasse ?",
+          `<p style="margin:0;">Veux-tu vraiment supprimer <strong>${escapeHtml(hunt.pokemon_name)}</strong> (${escapeHtml(hunt.game_name)} — ${formatNumber(hunt.encounters)} rencontres) ? Cette action est définitive.</p>`,
+          [
+            { label: "Annuler", className: "btn", onClick: closeModal },
+            {
+              label: "Supprimer",
+              className: "btn btn-danger",
+              onClick: () => {
+                state.hunts = state.hunts.filter((h) => h.id !== huntId);
+                saveHunts(state.hunts);
+                closeModal();
+                renderHuntsTab();
+                showToast("Shasse supprimée.");
+              }
+            }
+          ]
+        );
+      }
+
+      /* =======================================================================
+         9. AUTOCOMPLETE FRANÇAIS SANS ACCENT
+         ======================================================================= */
+      function filterPokedex(query) {
+        const norm = normalizeSearch(query);
+        if (!norm) return state.pokedexFr.slice(0, 30);
+
+        const numericOnly = norm.replace(/^#/, "");
+        const isNum = /^\d+$/.test(numericOnly);
+
+        const startsWith = [];
+        const contains = [];
+
+        for (const p of state.pokedexFr) {
+          const idStr = String(p.id);
+          const padded = idStr.padStart(4, "0");
+
+          if (isNum) {
+            if (idStr === String(parseInt(numericOnly, 10)) || padded.startsWith(numericOnly)) {
+              startsWith.push(p);
+            } else if (idStr.includes(numericOnly)) {
+              contains.push(p);
+            }
+          } else {
+            if (p.search_norm.startsWith(norm)) {
+              startsWith.push(p);
+            } else if (p.search_norm.includes(norm)) {
+              contains.push(p);
+            }
+          }
+
+          if (startsWith.length + contains.length >= 60) break;
+        }
+
+        return startsWith.concat(contains).slice(0, 35);
+      }
+
+      function renderAutocompleteDropdown(matches) {
+        state.acMatches = matches;
+        const dd = document.getElementById("autocompleteDropdown");
+
+        if (matches.length === 0) {
+          dd.innerHTML = `<div class="ac-empty">Aucun Pokémon trouvé pour cette recherche.</div>`;
+          dd.classList.add("open");
+          return;
+        }
+
+        dd.innerHTML = matches.map((p, idx) => `
+          <div class="ac-item ${idx === state.acActiveIndex ? "active" : ""}" role="option" data-poke-id="${p.id}" data-idx="${idx}">
+            <div>
+              <span class="ac-id">${padId(p.id)}</span>
+              <span class="ac-name">${escapeHtml(p.fr_name)}</span>
+            </div>
+          </div>
+        `).join("");
+
+        dd.querySelectorAll(".ac-item").forEach((el) => {
+          el.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            const id = parseInt(el.getAttribute("data-poke-id"), 10);
+            selectPokemonById(id);
+            closeAutocomplete();
+          });
+        });
+
+        dd.classList.add("open");
+      }
+
+      function closeAutocomplete() {
+        document.getElementById("autocompleteDropdown").classList.remove("open");
+        state.acActiveIndex = -1;
+      }
+
+      async function selectPokemonById(id) {
+        state.selectedPokemonId = id;
+        const entry = state.pokedexFr.find((p) => p.id === id);
+        if (entry) {
+          document.getElementById("pokemonSearchInput").value = `${padId(entry.id)} — ${entry.fr_name}`;
+        }
+
+        try {
+          state.currentPokemon = await getPokemonData(id);
+          renderAllTabs();
+        } catch (err) {
+          showToast(`Erreur PokéAPI : ${err.message}`, "danger");
+        }
+      }
+
+      /* =======================================================================
+         10. EXPORTS & IMPORTS (CSV + JSON)
+         ======================================================================= */
+      function downloadBlob(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function escapeCsvCell(val) {
+        const str = String(val ?? "");
+        if (/[;"\r\n]/.test(str)) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      }
+
+      function exportJournalCsv() {
+        const captured = state.hunts.filter((h) => h.status === "captured");
+        if (captured.length === 0) return;
+
+        const headers = [
+          "captured_at",
+          "pokemon_id",
+          "pokemon_name",
+          "game_name",
+          "method_name",
+          "denominator",
+          "encounters",
+          "ball",
+          "notes"
+        ];
+        const lines = [headers.join(";")];
+        for (const h of captured) {
+          lines.push(headers.map((k) => escapeCsvCell(h[k])).join(";"));
+        }
+        downloadBlob("\uFEFF" + lines.join("\r\n"), "journal_shinies.csv", "text/csv;charset=utf-8;");
+        showToast("Journal CSV exporté !", "success");
+      }
+
+      function exportBackupJson() {
+        const payload = {
+          app: "ShinyPlanner",
+          version: 1,
+          exported_at: new Date().toISOString(),
+          profile: state.profile,
+          hunts: state.hunts
+        };
+        downloadBlob(
+          JSON.stringify(payload, null, 2),
+          `shiny_planner_backup_${todayIso()}.json`,
+          "application/json;charset=utf-8;"
+        );
+        showToast("Sauvegarde JSON téléchargée.", "success");
+      }
+
+      function handleImportJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ""));
+            if (!parsed || typeof parsed !== "object" || (!parsed.profile && !Array.isArray(parsed.hunts))) {
+              throw new Error("Format de fichier JSON non reconnu.");
+            }
+            if (parsed.profile && parsed.profile.games) {
+              const merged = getDefaultProfile();
+              for (const gid of GAMES_ORDER) {
+                if (parsed.profile.games[gid]) {
+                  merged.games[gid] = {
+                    owned: Boolean(parsed.profile.games[gid].owned),
+                    shiny_charm: Boolean(parsed.profile.games[gid].owned && parsed.profile.games[gid].shiny_charm)
+                  };
+                }
+              }
+              state.profile = merged;
+              saveProfile(state.profile);
+            }
+            if (Array.isArray(parsed.hunts)) {
+              state.hunts = parsed.hunts;
+              saveHunts(state.hunts);
+            }
+            renderSidebar();
+            renderAllTabs();
+            showToast("Profil et shasses importés avec succès !", "success");
+          } catch (err) {
+            showToast(`Erreur d'import : ${err.message}`, "danger");
+          }
+        };
+        reader.readAsText(file, "utf-8");
+      }
+
+      /* =======================================================================
+         11. THÈME, DRAWER MOBILE & ÉVÉNEMENTS INITIAUX
+         ======================================================================= */
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        const btn = document.getElementById("themeToggleBtn");
+        btn.textContent = theme === "dark" ? "☀️ Clair" : "🌙 Sombre";
+        try {
+          localStorage.setItem(STORAGE_KEYS.THEME, theme);
+        } catch (_) {}
+      }
+
+      function initStaticSelects() {
+        const optionsHtml = GAMES_ORDER
+          .map((gid) => `<option value="${gid}">${escapeHtml(GAMES_DB[gid].name)}</option>`)
+          .join("");
+        document.getElementById("antifailGameSelect").innerHTML = optionsHtml;
+        document.getElementById("rngGameSelect").innerHTML = optionsHtml;
+        populateRngMethods();
+      }
+
+      function bindEvents() {
+        // Thème clair / sombre
+        document.getElementById("themeToggleBtn").addEventListener("click", () => {
+          const current = document.documentElement.getAttribute("data-theme") || "dark";
+          applyTheme(current === "dark" ? "light" : "dark");
+        });
+
+        // Drawer mobile
+        const sidebar = document.getElementById("sidebar");
+        const backdrop = document.getElementById("sidebarBackdrop");
+        const closeDrawer = () => {
+          sidebar.classList.remove("open");
+          backdrop.classList.remove("open");
+        };
+        document.getElementById("openSidebarBtn").addEventListener("click", () => {
+          sidebar.classList.add("open");
+          backdrop.classList.add("open");
+        });
+        document.getElementById("closeSidebarBtn").addEventListener("click", closeDrawer);
+        backdrop.addEventListener("click", closeDrawer);
+
+        // Fermeture modale au clic extérieur ou Échap
+        document.getElementById("modalBackdrop").addEventListener("click", (e) => {
+          if (e.target.id === "modalBackdrop") closeModal();
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            closeModal();
+            closeAutocomplete();
+            closeDrawer();
+          }
+        });
+
+        // Export / Import JSON
+        document.getElementById("exportJsonBtn").addEventListener("click", exportBackupJson);
+        document.getElementById("importJsonBtn").addEventListener("click", () => {
+          document.getElementById("importJsonInput").click();
+        });
+        document.getElementById("importJsonInput").addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          handleImportJsonFile(file);
+          e.target.value = "";
+        });
+
+        // Navigation onglets
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const tab = btn.getAttribute("data-tab");
+            state.activeTab = tab;
+            document.querySelectorAll(".tab-btn").forEach((b) => {
+              const active = b.getAttribute("data-tab") === tab;
+              b.classList.toggle("active", active);
+              b.setAttribute("aria-selected", active ? "true" : "false");
+            });
+            document.querySelectorAll(".tab-panel").forEach((p) => {
+              p.classList.toggle("active", p.id === `tab-${tab}`);
+            });
+          });
+        });
+
+        // Autocomplete Pokémon
+        const searchInput = document.getElementById("pokemonSearchInput");
+        searchInput.addEventListener("focus", () => {
+          searchInput.select();
+          const currentLabel = state.currentPokemon
+            ? `${padId(state.currentPokemon.id)} — ${state.currentPokemon.fr_name}`
+            : "";
+          const q = searchInput.value === currentLabel ? "" : searchInput.value;
+          state.acActiveIndex = -1;
+          renderAutocompleteDropdown(filterPokedex(q));
+        });
+
+        searchInput.addEventListener("input", () => {
+          state.acActiveIndex = 0;
+          renderAutocompleteDropdown(filterPokedex(searchInput.value));
+        });
+
+        searchInput.addEventListener("keydown", (e) => {
+          const dd = document.getElementById("autocompleteDropdown");
+          if (!dd.classList.contains("open")) return;
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            if (state.acMatches.length > 0) {
+              state.acActiveIndex = (state.acActiveIndex + 1) % state.acMatches.length;
+              renderAutocompleteDropdown(state.acMatches);
+            }
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            if (state.acMatches.length > 0) {
+              state.acActiveIndex = (state.acActiveIndex - 1 + state.acMatches.length) % state.acMatches.length;
+              renderAutocompleteDropdown(state.acMatches);
+            }
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            const pick = state.acMatches[state.acActiveIndex] || state.acMatches[0];
+            if (pick) {
+              selectPokemonById(pick.id);
+              closeAutocomplete();
+              searchInput.blur();
+            }
+          }
+        });
+
+        searchInput.addEventListener("blur", () => {
+          setTimeout(() => {
+            closeAutocomplete();
+            if (state.currentPokemon) {
+              searchInput.value = `${padId(state.currentPokemon.id)} — ${state.currentPokemon.fr_name}`;
+            }
+          }, 150);
+        });
+
+        document.getElementById("clearSearchBtn").addEventListener("click", () => {
+          searchInput.value = "";
+          searchInput.focus();
+          state.acActiveIndex = 0;
+          renderAutocompleteDropdown(filterPokedex(""));
+        });
+
+        // Contrôles Anti-Fail
+        document.getElementById("antifailGameSelect").addEventListener("change", renderAntiFailTab);
+        document.getElementById("antifailLevelInput").addEventListener("input", renderAntiFailTab);
+
+        // Contrôles Mes Shasses
+        document.getElementById("newHuntGameSelect").addEventListener("change", updateNewHuntMethodsAndPreview);
+        document.getElementById("newHuntMethodSelect").addEventListener("change", renderNewHuntWarningsAndOdds);
+        document.getElementById("startHuntBtn").addEventListener("click", () => {
+          const poke = state.currentPokemon;
+          if (!poke) return;
+          const gameId = document.getElementById("newHuntGameSelect").value;
+          const methodId = document.getElementById("newHuntMethodSelect").value;
+          const method = GAMES_DB[gameId].methods.find((m) => m.id === methodId) || GAMES_DB[gameId].methods[0];
+          const note = document.getElementById("newHuntNoteInput").value.trim();
+
+          const hasCharm = Boolean(state.profile.games[gameId]?.shiny_charm);
+          const useCharm = hasCharm && method.shiny_charm_applies;
+          const denom = useCharm ? method.denominator_charm : method.denominator_base;
+
+          const newHunt = {
+            id: generateId(),
+            pokemon_id: poke.id,
+            pokemon_slug: poke.slug,
+            pokemon_name: poke.fr_name,
+            sprite_shiny: poke.sprite_shiny || poke.sprite_normal || "",
+            game_id: gameId,
+            game_name: GAMES_DB[gameId].name,
+            method_id: method.id,
+            method_name: method.name,
+            denominator: denom,
+            avg_seconds: method.avg_seconds_per_encounter,
+            encounters: 0,
+            status: "active",
+            started_at: todayIso(),
+            captured_at: null,
+            ball: null,
+            notes: note
+          };
+
+          state.hunts.unshift(newHunt);
+          saveHunts(state.hunts);
+          document.getElementById("newHuntNoteInput").value = "";
+          document.getElementById("newHuntDetails").open = false;
+          renderHuntsTab();
+          showToast(`Shasse de ${poke.fr_name} démarrée !`, "success");
+        });
+
+        document.getElementById("exportCsvBtn").addEventListener("click", exportJournalCsv);
+
+        // Contrôles Calculateur de Poisse
+        document.getElementById("rngGameSelect").addEventListener("change", populateRngMethods);
+        document.getElementById("rngMethodSelect").addEventListener("change", renderRngTab);
+        document.getElementById("rngEncountersInput").addEventListener("input", renderRngTab);
+      }
+
+      /* =======================================================================
+         12. DÉMARRAGE DE L'APPLICATION
+         ======================================================================= */
+      async function initApp() {
+        const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || "dark";
+        applyTheme(savedTheme);
+
+        state.profile = loadProfile();
+        state.hunts = loadHunts();
+
+        initStaticSelects();
+        renderSidebar();
+        bindEvents();
+
+        try {
+          state.pokedexFr = await fetchFrenchPokedexIndex();
+        } catch (err) {
+          showToast("Impossible de charger le Pokédex FR (vérifie ta connexion Internet).", "danger");
+          state.pokedexFr = [{ id: 145, fr_name: "Électhor", search_norm: "electhor" }];
+        }
+
+        await selectPokemonById(145);
+      }
+
+      initApp();
+    })();
+  </script>
+</body>
+</html>
